@@ -42,9 +42,12 @@ class _MetadataRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(_subtitle(s),
-            style: tt.bodySmall?.copyWith(
-                color: s is SyncError ? cs.error : cs.onSurfaceVariant)),
+        Text(
+          _subtitle(s),
+          style: tt.bodySmall?.copyWith(
+            color: s is SyncError ? cs.error : cs.onSurfaceVariant,
+          ),
+        ),
 
         SizedBox(height: rc.sm * 1.5),
 
@@ -52,8 +55,11 @@ class _MetadataRow extends StatelessWidget {
         if (s is SyncRunning)
           FilledButton.icon(
             onPressed: () => SyncDialogLauncher.showAndStartSync(context),
-            icon:
-                const SizedBox(width: 16, height: 16, child: BeybladeSpinner()),
+            icon: const SizedBox(
+              width: 16,
+              height: 16,
+              child: BeybladeSpinner(),
+            ),
             label: const Text('View Progress'),
           )
         else if (s is SyncError)
@@ -73,10 +79,10 @@ class _MetadataRow extends StatelessWidget {
   }
 
   String _subtitle(BeybladeSyncState s) => switch (s) {
-        SyncIdle() => 'Names, stats, and legality for every part.',
-        SyncReady() => 'Loaded and ready.',
-        SyncRunning() => 'Loading in the background…',
-        SyncFinished(:final summary) => 'Loaded ${summary.totalRecords} parts.',
-        SyncError(:final message) => message,
-      };
+    SyncIdle() => 'Names, stats, and legality for every part.',
+    SyncReady() => 'Loaded and ready.',
+    SyncRunning() => 'Loading in the background…',
+    SyncFinished(:final summary) => 'Loaded ${summary.totalRecords} parts.',
+    SyncError(:final message) => message,
+  };
 }

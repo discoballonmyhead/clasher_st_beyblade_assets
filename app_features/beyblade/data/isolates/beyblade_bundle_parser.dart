@@ -20,8 +20,10 @@ String _preview(String s, [int max = 300]) =>
 
 /// Parses the metadata bundle: one raw JSON string per tracked sheet.
 ParsedFullBundle parseMetadataSheets(Map<String, String> rawJsonBySheet) {
-  dev.log('parseMetadataSheets: ${rawJsonBySheet.length} sheet(s)',
-      name: _logName);
+  dev.log(
+    'parseMetadataSheets: ${rawJsonBySheet.length} sheet(s)',
+    name: _logName,
+  );
 
   List<Map<String, dynamic>> rowsFor(String sheet) {
     final raw = rawJsonBySheet[sheet];
@@ -35,8 +37,13 @@ ParsedFullBundle parseMetadataSheets(Map<String, String> rawJsonBySheet) {
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
     } catch (e, st) {
-      dev.log('$sheet failed, response started with:\n${_preview(raw)}',
-          name: _logName, error: e, stackTrace: st, level: 1000);
+      dev.log(
+        '$sheet failed, response started with:\n${_preview(raw)}',
+        name: _logName,
+        error: e,
+        stackTrace: st,
+        level: 1000,
+      );
       rethrow;
     }
   }

@@ -29,9 +29,9 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
     required CombosDecksRemoteDataSource remote,
     required BeybladeDataLocalDatasource local,
     required BeybladeDataRepo data,
-  })  : _remote = remote,
-        _local = local,
-        _data = data;
+  }) : _remote = remote,
+       _local = local,
+       _data = data;
 
   final CombosDecksRemoteDataSource _remote;
   final BeybladeDataLocalDatasource _local;
@@ -57,17 +57,27 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
   void _flushLater() {
     final outbox = _outbox;
     if (outbox == null) return;
-    unawaited(outbox.flush().then((_) {}, onError: (Object e) {
-      dev.log('Flush after write failed (will retry): $e',
-          name: 'CombosDecksRepo');
-    }));
+    unawaited(
+      outbox.flush().then(
+        (_) {},
+        onError: (Object e) {
+          dev.log(
+            'Flush after write failed (will retry): $e',
+            name: 'CombosDecksRepo',
+          );
+        },
+      ),
+    );
   }
 
   // ── COMBOS ─────────────────────────────────────────────────────────────────
 
   @override
-  Future<ItemsPage<Combo>> combos(
-      {String? cursor, String query = '', int limit = 20}) async {
+  Future<ItemsPage<Combo>> combos({
+    String? cursor,
+    String query = '',
+    int limit = 20,
+  }) async {
     if (cursor != null && cursor.startsWith(_devicePrefix)) {
       return _deviceCombos(cursor, query, limit);
     }
@@ -75,8 +85,11 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
       return _deviceCombos(null, query, limit);
     }
     try {
-      final page =
-          await _remote.combos(cursor: cursor, query: query, limit: limit);
+      final page = await _remote.combos(
+        cursor: cursor,
+        query: query,
+        limit: limit,
+      );
       for (final c in page.items) {
         await _local.saveCombo(_comboModel(c));
       }
@@ -91,19 +104,25 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
 
   ItemsPage<Combo> _deviceCombos(String? cursor, String query, int limit) {
     final q = query.trim().toLowerCase();
-    final all = _local
-        .getAllSavedCombos()
-        .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
-        .toList()
-      ..sort(_newestFirst<ComboModel>((m) => m.createdAtMillis, (m) => m.id));
+    final all =
+        _local
+            .getAllSavedCombos()
+            .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
+            .toList()
+          ..sort(
+            _newestFirst<ComboModel>((m) => m.createdAtMillis, (m) => m.id),
+          );
     return _slice<ComboModel, Combo>(all, cursor, limit, (m) => m.toEntity());
   }
 
   // ── DECKS ──────────────────────────────────────────────────────────────────
 
   @override
-  Future<ItemsPage<DeckEntry>> decks(
-      {String? cursor, String query = '', int limit = 20}) async {
+  Future<ItemsPage<DeckEntry>> decks({
+    String? cursor,
+    String query = '',
+    int limit = 20,
+  }) async {
     if (cursor != null && cursor.startsWith(_devicePrefix)) {
       return _deviceDecks(cursor, query, limit);
     }
@@ -111,15 +130,20 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
       return _deviceDecks(null, query, limit);
     }
     try {
-      final page =
-          await _remote.decks(cursor: cursor, query: query, limit: limit);
+      final page = await _remote.decks(
+        cursor: cursor,
+        query: query,
+        limit: limit,
+      );
       for (final e in page.items) {
-        await _local.saveDeck(DeckModel(
-          id: e.deck.id,
-          name: e.deck.name,
-          comboIds: e.deck.comboIds,
-          createdAtMillis: e.deck.createdAt.millisecondsSinceEpoch,
-        ));
+        await _local.saveDeck(
+          DeckModel(
+            id: e.deck.id,
+            name: e.deck.name,
+            comboIds: e.deck.comboIds,
+            createdAtMillis: e.deck.createdAt.millisecondsSinceEpoch,
+          ),
+        );
         for (final c in e.combos) {
           await _local.saveCombo(_comboModel(c));
         }
@@ -133,14 +157,15 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
 
   ItemsPage<DeckEntry> _deviceDecks(String? cursor, String query, int limit) {
     final q = query.trim().toLowerCase();
-    final combos = {
-      for (final m in _local.getAllSavedCombos()) m.id: m,
-    };
-    final all = _local
-        .getAllDecks()
-        .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
-        .toList()
-      ..sort(_newestFirst<DeckModel>((m) => m.createdAtMillis, (m) => m.id));
+    final combos = {for (final m in _local.getAllSavedCombos()) m.id: m};
+    final all =
+        _local
+            .getAllDecks()
+            .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
+            .toList()
+          ..sort(
+            _newestFirst<DeckModel>((m) => m.createdAtMillis, (m) => m.id),
+          );
     return _slice<DeckModel, DeckEntry>(all, cursor, limit, (m) {
       final live = [
         for (final id in m.comboIds)
@@ -199,22 +224,27 @@ class CombosDecksRepositoryImpl implements CombosDecksRepository {
   // ── HELPERS ────────────────────────────────────────────────────────────────
 
   static ComboModel _comboModel(Combo c) => ComboModel(
-        id: c.id,
-        name: c.name,
-        loadout: c.loadout,
-        createdAtMillis: c.createdAt.millisecondsSinceEpoch,
-      );
+    id: c.id,
+    name: c.name,
+    loadout: c.loadout,
+    createdAtMillis: c.createdAt.millisecondsSinceEpoch,
+  );
 
   static int Function(T a, T b) _newestFirst<T>(
-          int Function(T) at, String Function(T) id) =>
-      (a, b) {
-        final byTime = at(b).compareTo(at(a));
-        return byTime != 0 ? byTime : id(b).compareTo(id(a));
-      };
+    int Function(T) at,
+    String Function(T) id,
+  ) => (a, b) {
+    final byTime = at(b).compareTo(at(a));
+    return byTime != 0 ? byTime : id(b).compareTo(id(a));
+  };
 
   /// Device paging: the cursor is the offset into the sorted list.
   static ItemsPage<R> _slice<T, R>(
-      List<T> all, String? cursor, int limit, R Function(T) map) {
+    List<T> all,
+    String? cursor,
+    int limit,
+    R Function(T) map,
+  ) {
     final asked = cursor == null
         ? 0
         : int.tryParse(cursor.substring(_devicePrefix.length)) ?? 0;
