@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/translation_models.dart';
 import '../cubits/translation_cubit.dart';
 import '../cubits/translation_state.dart';
@@ -38,11 +39,14 @@ class _IssuesTabState extends State<IssuesTab> {
                         .contains(q)))
               i,
         ];
-        return Column(
+        return FitOrScroll(minWidth: 320, minHeight: 420, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Row(
+              child: Wrap(
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final sev in TrSeverity.values)
                     Padding(
@@ -60,7 +64,8 @@ class _IssuesTabState extends State<IssuesTab> {
                       ),
                     ),
                   const SizedBox(width: 8),
-                  DropdownButton<String?>(
+                  SizedBox(width: 260, child: DropdownButton<String?>(
+ isExpanded: true,
                     value: _kind,
                     hint: const Text('All kinds'),
                     onChanged: (v) => setState(() => _kind = v),
@@ -75,9 +80,10 @@ class _IssuesTabState extends State<IssuesTab> {
                           child: Text(issueKindLabels[k] ?? k),
                         ),
                     ],
-                  ),
+                  )),
                   const SizedBox(width: 12),
-                  Expanded(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: TextField(
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search),
@@ -127,7 +133,7 @@ class _IssuesTabState extends State<IssuesTab> {
               ),
             ),
           ],
-        );
+        ));
       },
     );
   }

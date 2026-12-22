@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/di/service_locator.dart';
+import '../../../core/widgets/layout.dart';
 import '../../missing_data/domain/entities/workbook.dart';
 import '../../missing_data/presentation/cubits/workbook/workbook_cubit.dart';
 import '../domain/submission.dart';
@@ -40,7 +41,7 @@ class _SubmissionsDialog extends StatelessWidget {
             Expanded(child: Text(s.loading ? 'Submissions' : 'Submissions (${s.items.length} new)')),
             IconButton(tooltip: 'Reload', onPressed: s.loading ? null : cubit.load, icon: const Icon(Icons.refresh)),
           ]),
-          content: SizedBox(
+          content: DialogBody(
             width: 760,
             height: 560,
             child: !s.configured

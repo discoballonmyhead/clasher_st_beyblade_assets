@@ -735,7 +735,7 @@ def wiki_fill(book_path, sheet, ids, limit=None, log=print, stop_event=None, cfg
 
 # ── recovery journal: unsaved edits survive a closed window, a crash or a power cut ──
 
-JOURNALED = ("set_values", "apply", "set_image", "add_column", "add_row", "undo", "restore", "delete_rows",
+JOURNALED = ("set_values", "set_many", "apply", "set_image", "add_column", "add_row", "undo", "restore", "delete_rows",
              "restore_deleted", "purge_deleted", "renumber")
 
 
@@ -1682,6 +1682,39 @@ class Engine:
             self._refresh_row(sheet, r)
         return {"changed": len([c for c in changes if c[0] == "cell" and c[3] != hdr.get("updated_at")])}
 
+    @_journaled
+    def set_many(self, sheet, ids, values, only_empty=False):
+        """The same values on several rows, as one undo step. only_empty: cells that hold something stay.
+        -> {"changed": cells, "rows": rows}. Nothing is written when a value isn't allowed."""
+        ws = self.book.wb[sheet]
+        hdr = self.book.headers(ws)
+        new = {f: arena_value(sheet, f, cell_value(f, v)) for f, v in values.items()
+               if f in hdr and f != sheet_info(sheet)[0]}
+        changes, entries, rows = [], [], set()
+        for rid in ids:
+            r = find_row(self.book, sheet, rid)
+            if r is None:
+                continue
+            for f, v in new.items():
+                cell = ws.cell(r, hdr[f])
+                if (only_empty and not blank(cell.value)) or str(cell.value if cell.value is not None else "") == \
+                        str(v if v is not None else ""):
+                    continue
+                changes.append(("cell", sheet, r, hdr[f], cell.value))
+                entries.append({"action": "set", "sheet": sheet, "rowId": rid, "field": f, "oldValue": cell.value,
+                                "newValue": v, "note": f"set on {len(ids)} rows"})
+                cell.value = v
+                rows.add(r)
+        cells = len(changes)
+        for r in rows:
+            if hdr.get("updated_at"):
+                changes.append(("cell", sheet, r, hdr["updated_at"], ws.cell(r, hdr["updated_at"]).value))
+            self.book.touch(ws, r)
+            self._refresh_row(sheet, r)
+        if changes:
+            self._logged(f"set {', '.join(new)} on {len(rows)} rows of {sheet}", changes, entries)
+        return {"changed": cells, "rows": len(rows)}
+
     def proposals(self, sheet, parent=True, siblings=True, derive=True, arena=False):
         return [{"row": r, "id": rid, "field": f, "value": v, "source": src}
                 for r, rid, f, v, src in propose_fills(self.book, sheet, parent, siblings, derive, arena)]
@@ -1847,6 +1880,7 @@ def serve(stdin=None, stdout=None):
                                    a.get("generation")),
         "row": lambda a: eng.row(a["sheet"], a["id"]),
         "set": lambda a: eng.set_values(a["sheet"], a["id"], a["values"]),
+        "setMany": lambda a: eng.set_many(a["sheet"], a["ids"], a["values"], a.get("onlyEmpty", False)),
         "proposals": lambda a: eng.proposals(a["sheet"], a.get("parent", True), a.get("siblings", True),
                                              a.get("derive", True), a.get("arena", False)),
         "apply": lambda a: eng.apply(a["sheet"], a["items"]),

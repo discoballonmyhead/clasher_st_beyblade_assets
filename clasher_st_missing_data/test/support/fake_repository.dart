@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:missing_data_app/core/error/failure.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/field_info.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/fill_proposal.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/row.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/row_lifecycle.dart';
@@ -98,6 +99,9 @@ class FakeRepository implements MissingDataRepository {
             .where((k) => _missing(k).isNotEmpty)
             .length,
         hasImages: true,
+        arenaMissing: infos.isEmpty
+            ? null
+            : rowsData.values.where((v) => _arenaFields.any((f) => v[f] == null)).length,
       ),
     ],
     dirty: dirty,
@@ -128,16 +132,16 @@ class FakeRepository implements MissingDataRepository {
   @override
   Future<Result<SheetAnalysis>> analyze(
     String sheet, {
-    bool includeOptional = false,
+    GapScope scope = GapScope.usual,
   }) async => Ok(
     SheetAnalysis(
       sheet: sheet,
       total: rowsData.length,
       fields: [
-        for (final f in _checked)
+        for (final f in scope == GapScope.arena ? _arenaFields : _checked)
           FieldGap(
             field: f,
-            missing: rowsData.keys.where((k) => _missing(k).contains(f)).length,
+            missing: rowsData.values.where((v) => v[f] == null).length,
             ids: const [],
             never: false,
             custom: customColumns.contains(f),
@@ -152,12 +156,12 @@ class FakeRepository implements MissingDataRepository {
     String? field,
     String query = '',
     RowSort sort = RowSort.sheet,
-    bool includeOptional = false,
+    GapScope scope = GapScope.usual,
     String? generation,
   }) async {
     final list = [
       for (final e in rowsData.entries)
-        if ((field == null || _missing(e.key).contains(field)) &&
+        if ((field == null || e.value[field] == null) &&
             (query.isEmpty ||
                 '${e.key} ${e.value['name']}'.toLowerCase().contains(
                   query.toLowerCase(),
@@ -169,7 +173,9 @@ class FakeRepository implements MissingDataRepository {
             code: '${e.value['code']}',
             edition: '',
             updatedAt: null,
-            missing: _missing(e.key),
+            missing: scope == GapScope.arena
+                ? [for (final f in _arenaFields) if (e.value[f] == null) f]
+                : _missing(e.key),
             hasImage: false,
           ),
     ];
@@ -190,6 +196,8 @@ class FakeRepository implements MissingDataRepository {
         'mass',
         ...customColumns,
         ...extraFields,
+        for (final f in infos.keys)
+          if (!{'name', 'code', 'parentPartId', 'type', 'mass', ...extraFields}.contains(f)) f,
       ],
       values: rowsData[id]!,
       missing: _missing(id),
@@ -199,8 +207,46 @@ class FakeRepository implements MissingDataRepository {
           ? null
           : '${rowsData[id]!['parentPartId']}',
       customFields: customColumns,
+      arenaMissing: [for (final f in _arenaFields) if (rowsData[id]![f] == null) f],
+      arenaPick: arenaPick,
+      linkNames: {
+        for (final f in ['parentPartId', 'splitTopDataId', 'splitBottomDataId'])
+          if (rowsData['${rowsData[id]![f]}'] != null) f: '${rowsData['${rowsData[id]![f]}']!['name']}',
+      },
     ),
   );
+
+  /// How the editor edits columns; empty = an engine that doesn't say (plain text fields).
+  Map<String, FieldInfo> infos = const {};
+  ArenaInfo arena = const ArenaInfo();
+  String? arenaPick;
+  List<String> get _arenaFields => [for (final i in infos.values) if (i.essential) i.name];
+
+  @override
+  Future<Result<Map<String, FieldInfo>>> fieldInfo(String sheet) async => Ok(infos);
+
+  @override
+  Future<Result<ArenaInfo>> arenaInfo() async => Ok(arena);
+
+  @override
+  Future<Result<int>> updateRows(
+    String sheet,
+    List<String> ids,
+    Map<String, String> values, {
+    bool onlyEmpty = false,
+  }) async {
+    var n = 0;
+    for (final id in ids) {
+      values.forEach((k, v) {
+        if (onlyEmpty && rowsData[id]![k] != null) return;
+        rowsData[id]![k] = v;
+        n++;
+      });
+    }
+    dirty = true;
+    undoSteps++;
+    return Ok(n);
+  }
 
   @override
   Future<Result<int>> updateRow(
@@ -229,8 +275,11 @@ class FakeRepository implements MissingDataRepository {
     bool parent = true,
     bool siblings = true,
     bool derive = true,
-  }) async => const Ok([
-    FillProposal(
+    bool arena = false,
+  }) async => Ok([
+    if (arena)
+      const FillProposal(row: 203, id: '203', field: 'recoil', value: 4.5, source: 'arena: usual for balance'),
+    const FillProposal(
       row: 203,
       id: '203',
       field: 'type',

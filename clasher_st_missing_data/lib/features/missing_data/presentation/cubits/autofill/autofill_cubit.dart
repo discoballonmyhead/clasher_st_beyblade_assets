@@ -20,12 +20,14 @@ class AutofillCubit extends Cubit<AutofillState> {
   final ApplyFillProposals _apply;
   final DataChangeNotifier _changes;
 
-  Future<void> load(String sheet) async {
-    emit(const AutofillState(loading: true));
-    final res = await _proposals(sheet);
+  /// [arena]: also the Bey Arena's usual values.
+  Future<void> load(String sheet, {bool arena = false}) async {
+    emit(AutofillState(loading: true, arena: arena));
+    final res = await _proposals(sheet, arena: arena);
+    if (isClosed) return;
     res.fold(
-      (f) => emit(AutofillState(error: f.message)),
-      (list) => emit(AutofillState(proposals: list, selected: {for (var i = 0; i < list.length; i++) i})),
+      (f) => emit(AutofillState(error: f.message, arena: arena)),
+      (list) => emit(AutofillState(arena: arena, proposals: list, selected: {for (var i = 0; i < list.length; i++) i})),
     );
   }
 

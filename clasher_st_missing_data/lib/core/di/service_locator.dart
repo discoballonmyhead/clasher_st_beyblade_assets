@@ -13,6 +13,7 @@ import '../../features/missing_data/presentation/cubits/autofill/autofill_cubit.
 import '../../features/missing_data/presentation/cubits/row_editor/row_editor_cubit.dart';
 import '../../features/missing_data/presentation/cubits/sheet/sheet_cubit.dart';
 import '../../features/missing_data/domain/usecases/row_lifecycle_usecases.dart';
+import '../../features/missing_data/presentation/cubits/field_catalog/field_catalog_cubit.dart';
 import '../../features/missing_data/presentation/cubits/id_check/id_check_cubit.dart';
 import '../../features/missing_data/presentation/cubits/recycle_bin/recycle_bin_cubit.dart';
 import '../../features/missing_data/presentation/cubits/structure/structure_cubit.dart';
@@ -111,6 +112,9 @@ Future<void> initDependencies({
     ..registerLazySingleton(() => ListRows(sl()))
     ..registerLazySingleton(() => GetRow(sl()))
     ..registerLazySingleton(() => UpdateRow(sl()))
+    ..registerLazySingleton(() => UpdateRows(sl()))
+    ..registerLazySingleton(() => GetFieldInfo(sl()))
+    ..registerLazySingleton(() => GetArenaInfo(sl()))
     ..registerLazySingleton(() => SetRowImage(sl()))
     ..registerLazySingleton(() => GetParentImage(sl()))
     ..registerLazySingleton(() => GetFillProposals(sl()))
@@ -161,6 +165,9 @@ Future<void> initDependencies({
         picker: sl(),
         changes: sl(),
       ),
+    )
+    ..registerLazySingleton(
+      () => FieldCatalogCubit(fieldInfo: sl(), arenaInfo: sl(), changes: sl()),
     )
     ..registerLazySingleton(() => WikiCubit(fill: sl(), changes: sl()))
     ..registerFactory(

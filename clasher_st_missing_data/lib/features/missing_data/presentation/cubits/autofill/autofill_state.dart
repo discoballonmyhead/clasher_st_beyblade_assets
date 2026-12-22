@@ -11,7 +11,11 @@ class AutofillState extends Equatable {
     this.applying = false,
     this.applied,
     this.error,
+    this.arena = false,
   });
+
+  /// The arena's usual values are offered too.
+  final bool arena;
 
   final List<FillProposal> proposals;
 
@@ -54,8 +58,9 @@ class AutofillState extends Equatable {
         applying: applying ?? this.applying,
         applied: applied ?? this.applied,
         error: error,
+        arena: arena,
       );
 
   @override
-  List<Object?> get props => [proposals, selected, hiddenSources, loading, applying, applied, error];
+  List<Object?> get props => [proposals, selected, hiddenSources, loading, applying, applied, error, arena];
 }

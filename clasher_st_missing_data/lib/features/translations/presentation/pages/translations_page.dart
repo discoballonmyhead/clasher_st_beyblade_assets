@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/layout.dart';
 import '../../../../core/services/system_open.dart';
 import '../cubits/translation_cubit.dart';
 import '../cubits/translation_keys_cubit.dart';
@@ -172,39 +175,7 @@ class _TranslationsPageState extends State<TranslationsPage>
             child: Scaffold(
               appBar: AppBar(
                 titleSpacing: 16,
-                title: _ProjectPicker(state: s),
-                actions: [
-                  if (s.isOpen) ...[
-                    IconButton(
-                      tooltip: 'Undo (Ctrl+Z)',
-                      onPressed: s.undoSteps > 0 && s.busy == null
-                          ? cubit.undo
-                          : null,
-                      icon: const Icon(Icons.undo),
-                    ),
-                    IconButton(
-                      tooltip:
-                          'Scan the project again (after you changed the code)',
-                      onPressed: s.busy == null ? cubit.refresh : null,
-                      icon: const Icon(Icons.refresh),
-                    ),
-                    if (s.active != null)
-                      IconButton(
-                        tooltip: 'Open the export folder',
-                        onPressed: () => openInSystem(s.active!.exportDir),
-                        icon: const Icon(Icons.folder_open_outlined),
-                      ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: s.dirty && s.busy == null
-                          ? () => cubit.save()
-                          : null,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Save sheet'),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                ],
+                title: LayoutBuilder(builder: (context, c) => _bar(context, s, cubit, c.maxWidth)),
                 bottom: s.isOpen
                     ? TabBar(
                         controller: _tabs,
@@ -248,6 +219,40 @@ class _TranslationsPageState extends State<TranslationsPage>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _bar(BuildContext context, TranslationState s, TranslationCubit cubit, double width) {
+    final wide = width >= 700;
+    final save = s.dirty && s.busy == null ? () => cubit.save() : null;
+    return Row(
+      children: [
+        Expanded(child: HScroll(child: _ProjectPicker(state: s))),
+        if (s.isOpen) ...[
+          FoldingActions(
+            width: math.max(44, math.min(140, width * 0.35)),
+            actions: [
+              BarAction(Icons.undo, 'Undo (Ctrl+Z)', s.undoSteps > 0 && s.busy == null ? cubit.undo : null),
+              BarAction(
+                Icons.refresh,
+                'Scan the project again (after you changed the code)',
+                s.busy == null ? cubit.refresh : null,
+              ),
+              if (s.active != null)
+                BarAction(
+                  Icons.folder_open_outlined,
+                  'Open the export folder',
+                  () => openInSystem(s.active!.exportDir),
+                ),
+            ],
+          ),
+          const SizedBox(width: 8),
+          wide
+              ? FilledButton.icon(onPressed: save, icon: const Icon(Icons.save), label: const Text('Save sheet'))
+              : IconButton.filled(tooltip: 'Save sheet', onPressed: save, icon: const Icon(Icons.save)),
+          const SizedBox(width: 12),
+        ],
+      ],
     );
   }
 
@@ -387,13 +392,10 @@ class _ProjectPicker extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         if (sheet != null)
-          Flexible(
-            child: Text(
-              '${sheet.dirty ? '● ' : ''}${sheet.fileName} - ${sheet.keys} keys, ${sheet.languages.length} languages'
-              '${sheet.undo > 0 ? ' - ${sheet.undo} undo step(s)' : ''}',
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+          Text(
+            '${sheet.dirty ? '● ' : ''}${sheet.fileName} - ${sheet.keys} keys, ${sheet.languages.length} languages'
+            '${sheet.undo > 0 ? ' - ${sheet.undo} undo step(s)' : ''}',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
       ],
     );
@@ -411,7 +413,7 @@ class _EmptyState extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
+        child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -443,7 +445,7 @@ class _EmptyState extends StatelessWidget {
               ),
             ],
           ],
-        ),
+        )),
       ),
     );
   }

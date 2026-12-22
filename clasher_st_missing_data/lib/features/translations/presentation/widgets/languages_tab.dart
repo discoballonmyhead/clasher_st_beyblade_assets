@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/translation_models.dart';
 import '../cubits/translation_cubit.dart';
 import '../cubits/translation_state.dart';
@@ -61,7 +64,10 @@ class _LanguagesTabState extends State<LanguagesTab> {
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
-            Table(
+            // the table keeps readable columns and scrolls sideways on a narrow window
+            LayoutBuilder(builder: (context, box) => HScroll(child: SizedBox(
+              width: math.max(box.maxWidth, 900 * math.max(1, textScaleOf(context))),
+              child: Table(
               columnWidths: const {
                 0: FlexColumnWidth(3),
                 1: FixedColumnWidth(110),
@@ -186,9 +192,11 @@ class _LanguagesTabState extends State<LanguagesTab> {
                     ],
                   ),
               ],
-            ),
+            )))),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
                 FilledButton.icon(
                   onPressed:
@@ -201,13 +209,11 @@ class _LanguagesTabState extends State<LanguagesTab> {
                   icon: const Icon(Icons.check),
                   label: const Text('Save to the Languages tab'),
                 ),
-                const SizedBox(width: 8),
                 if (changed)
                   TextButton(
                     onPressed: () => setState(() => _draft = [...s.languages]),
                     child: const Text('Discard'),
                   ),
-                const Spacer(),
                 OutlinedButton.icon(
                   onPressed: s.busy == null
                       ? () => _addLanguage(context, draft)
@@ -292,7 +298,7 @@ class _LanguagesTabState extends State<LanguagesTab> {
           title: const Text('Add a language'),
           content: SizedBox(
             width: 420,
-            child: Column(
+            child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
@@ -338,7 +344,7 @@ class _LanguagesTabState extends State<LanguagesTab> {
                   style: TextStyle(fontSize: 12),
                 ),
               ],
-            ),
+            )),
           ),
           actions: [
             TextButton(

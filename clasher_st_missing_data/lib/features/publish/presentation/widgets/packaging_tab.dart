@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/layout.dart';
+import '../../../../core/widgets/split_panels.dart';
 import '../../../studio/domain/entities/studio_models.dart';
 import '../cubits/packaging_cubit.dart';
 
@@ -26,9 +28,12 @@ class PackagingTab extends StatelessWidget {
           groups.putIfAbsent('${p.workbook}${p.generation != null ? ' - ${p.generation}' : ''}', () => []).add(p);
         }
         final d = s.draft;
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-            width: 280,
+        return FitOrScroll(minWidth: 640, minHeight: 520, child: SplitPanels(id: 'packaging', panels: [
+          SplitPanel(
+            id: 'sheets',
+            size: 280,
+            min: 160,
+            max: 560,
             child: ListView(children: [
               for (final g in groups.entries) ...[
                 Padding(
@@ -47,8 +52,9 @@ class PackagingTab extends StatelessWidget {
               ],
             ]),
           ),
-          const VerticalDivider(width: 1),
-          Expanded(
+          SplitPanel(
+            id: 'columns',
+            min: 400,
             child: d == null
                 ? const Center(child: Text('Pick a sheet'))
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -76,10 +82,10 @@ class PackagingTab extends StatelessWidget {
                               onChanged: c.locked ? null : (v) => cubit.edit(c.name, include: v ?? true),
                             ),
                             title: Row(children: [
-                              Text(c.name, style: TextStyle(
+                              Flexible(child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(
                                 fontWeight: c.changed ? FontWeight.w700 : null,
                                 decoration: c.include ? null : TextDecoration.lineThrough,
-                              )),
+                              ))),
                               if (c.locked) ...[
                                 const SizedBox(width: 6),
                                 Tooltip(
@@ -108,21 +114,19 @@ class PackagingTab extends StatelessWidget {
                     const Divider(height: 1),
                     Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Row(children: [
+                      child: Wrap(spacing: 8, runSpacing: 6, children: [
                         FilledButton.icon(
                           onPressed: s.dirty && !s.saving ? cubit.save : null,
                           icon: const Icon(Icons.check),
                           label: const Text('Save'),
                         ),
-                        const SizedBox(width: 8),
                         if (s.dirty) TextButton(onPressed: cubit.discard, child: const Text('Discard')),
-                        const Spacer(),
                         TextButton.icon(onPressed: cubit.load, icon: const Icon(Icons.refresh), label: const Text('Reload columns')),
                       ]),
                     ),
                   ]),
           ),
-        ]);
+        ]));
       },
     );
   }

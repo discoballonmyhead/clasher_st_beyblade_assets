@@ -48,10 +48,14 @@ class _JobLogState extends State<JobLog> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 0),
           child: Row(children: [
-            Text('Log', style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 8),
-            if (widget.running) const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-            const Spacer(),
+            if (widget.running)
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            Expanded(
+              child: Text('Log', style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.w600)),
+            ),
             if (widget.running && widget.onStop != null)
               TextButton.icon(
                 onPressed: widget.onStop,

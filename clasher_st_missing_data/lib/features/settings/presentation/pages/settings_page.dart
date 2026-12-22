@@ -73,7 +73,7 @@ class SettingsPage extends StatelessWidget {
                     onChanged: cubit.setToolsDir,
                   ),
                   const SizedBox(height: 16),
-                  Row(
+                  Wrap(
                     children: [
                       FilledButton.icon(
                         onPressed: s.testing ? null : cubit.saveAndTest,
@@ -167,7 +167,7 @@ class SettingsPage extends StatelessWidget {
                     (x, v) => x.copyWith(submissionsAdminKey: v.trim()),
                     help: 'ADMIN_KEY printed by setup(). Kept with your settings (and in exported backups).',
                   ),
-                  Row(
+                  Wrap(
                     children: [
                       FilledButton.icon(
                         onPressed:

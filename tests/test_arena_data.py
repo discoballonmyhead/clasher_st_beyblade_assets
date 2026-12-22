@@ -118,6 +118,19 @@ class Workbook(unittest.TestCase):
         left = {f["field"]: f["missing"] for f in e.analyze(sheet, "arena")["fields"]}
         self.assertEqual(left["recoil"], 0)
 
+    def test_set_many_is_one_undo_step(self):
+        e, sheet = self.eng, "Parts_X_Blades"
+        ids = [r["id"] for r in e.rows(sheet)["rows"]]
+        kept = e.row(sheet, 65, False)["values"]["recoil"]
+        res = e.set_many(sheet, ids, {"recoil": "4"}, only_empty=True)
+        self.assertEqual(res, {"changed": len(ids) - 1, "rows": len(ids) - 1})
+        self.assertEqual(e.row(sheet, 65, False)["values"]["recoil"], kept)
+        with self.assertRaises(ValueError):
+            e.set_many(sheet, ids, {"recoil": "40"})
+        e.undo()
+        left = {f["field"]: f["missing"] for f in e.analyze(sheet, "arena")["fields"]}
+        self.assertEqual(left["recoil"], len(ids) - 1)
+
     def test_field_info_covers_every_column(self):
         for s in M.data_sheets(self.eng.book):
             info = self.eng.field_info(s)["fields"]

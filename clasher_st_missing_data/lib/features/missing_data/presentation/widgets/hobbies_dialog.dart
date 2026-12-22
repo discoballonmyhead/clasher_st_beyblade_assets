@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/layout.dart';
 import '../../../studio/domain/entities/studio_models.dart';
 import '../cubits/workspace/data_workspace_cubit.dart';
 
@@ -73,7 +74,7 @@ class _HobbiesDialogState extends State<_HobbiesDialog> {
     final cs = Theme.of(context).colorScheme;
     return AlertDialog(
       title: const Text('Hobbies'),
-      content: SizedBox(
+      content: DialogBody(
         width: 640,
         height: 520,
         child: ListView(children: [
@@ -92,14 +93,15 @@ class _HobbiesDialogState extends State<_HobbiesDialog> {
                   Row(children: [
                     Expanded(child: TextField(controller: d.name, decoration: const InputDecoration(labelText: 'Name', isDense: true))),
                     const SizedBox(width: 8),
-                    DropdownButton<String>(
+                    Flexible(child: DropdownButton<String>(
+                      isExpanded: true,
                       value: d.kind,
                       onChanged: (v) => setState(() => d.kind = v ?? 'parts'),
                       items: const [
                         DropdownMenuItem(value: 'parts', child: Text('Parts')),
                         DropdownMenuItem(value: 'cards', child: Text('Card game')),
                       ],
-                    ),
+                    )),
                     IconButton(
                       tooltip: d.packaged ? "Packaged and scraped today - can't be removed here" : 'Remove',
                       onPressed: d.packaged ? null : () => setState(() => _drafts.removeAt(i).dispose()),

@@ -59,14 +59,14 @@ class _TranslationsReleaseTabState extends State<TranslationsReleaseTab> {
                 if (tr.projects.isEmpty)
                   const Text('Add an app in the Translations section first.')
                 else
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     const Text('App: '),
-                    DropdownButton<String>(
+                    SizedBox(width: 260, child: DropdownButton<String>(
+ isExpanded: true,
                       value: tr.active?.id,
                       onChanged: tr.busy == null ? (id) => id == null ? null : context.read<TranslationCubit>().select(id) : null,
                       items: [for (final p in tr.projects) DropdownMenuItem(value: p.id, child: Text(p.name))],
-                    ),
-                    const SizedBox(width: 12),
+                    )),
                     if (tr.summary?.sheet != null) Text(tr.summary!.sheet!.fileName, style: TextStyle(color: cs.onSurfaceVariant)),
                   ]),
                 if (tr.dirty)
@@ -76,7 +76,7 @@ class _TranslationsReleaseTabState extends State<TranslationsReleaseTab> {
                         style: TextStyle(color: Colors.orange.shade800)),
                   ),
                 const SizedBox(height: 12),
-                Row(children: [
+                Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   FilledButton.tonalIcon(
                     onPressed: tr.summary?.sheet == null || tr.busy != null
                         ? null
@@ -84,7 +84,6 @@ class _TranslationsReleaseTabState extends State<TranslationsReleaseTab> {
                     icon: const Icon(Icons.inventory_2_outlined),
                     label: Text(packs == null ? 'Build packs' : 'Build again'),
                   ),
-                  const SizedBox(width: 8),
                   FilterChip(
                     label: const Text('Strict (skip packs with broken placeholders)'),
                     selected: _strict,
@@ -112,7 +111,7 @@ class _TranslationsReleaseTabState extends State<TranslationsReleaseTab> {
                     onChanged: (v) => setState(() => _onlyChanged = v),
                     title: const Text('Only the packs that changed'),
                   ),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     FilledButton.icon(
                       onPressed: s.uploading || files.isEmpty || !(s.tools?.canPublish ?? false)
                           ? null

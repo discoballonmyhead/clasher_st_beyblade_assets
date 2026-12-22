@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../../../core/error/failure.dart';
+import '../entities/field_info.dart';
 import '../entities/fill_proposal.dart';
 import '../entities/row.dart';
 import '../entities/row_lifecycle.dart';
@@ -19,14 +20,21 @@ abstract class MissingDataRepository {
   Future<Result<WorkbookSummary>> summary();
   Future<Result<SheetAnalysis>> analyze(
     String sheet, {
-    bool includeOptional = false,
+    GapScope scope = GapScope.usual,
   });
+
+  /// How each column of the tab is edited (column -> info); empty for an engine that doesn't say.
+  Future<Result<Map<String, FieldInfo>>> fieldInfo(String sheet);
+
+  /// The abilities a part can have in the Bey Arena.
+  Future<Result<ArenaInfo>> arenaInfo();
   Future<Result<RowsPage>> rows(
     String sheet, {
     String? field,
     String query = '',
     RowSort sort = RowSort.sheet,
-    bool includeOptional = false, String? generation,
+    GapScope scope = GapScope.usual,
+    String? generation,
   });
   Future<Result<RowDetail>> row(String sheet, String id);
   Future<Result<int>> updateRow(
@@ -34,11 +42,22 @@ abstract class MissingDataRepository {
     String id,
     Map<String, String> values,
   );
+
+  /// The same values on several rows, as one undo step -> changed cells. [onlyEmpty]: filled cells stay.
+  Future<Result<int>> updateRows(
+    String sheet,
+    List<String> ids,
+    Map<String, String> values, {
+    bool onlyEmpty = false,
+  });
+
+  /// [arena]: also offer the Bey Arena's usual values for the part.
   Future<Result<List<FillProposal>>> proposals(
     String sheet, {
     bool parent = true,
     bool siblings = true,
     bool derive = true,
+    bool arena = false,
   });
   Future<Result<int>> applyProposals(String sheet, List<FillProposal> items);
   /// [field]: which picture (a full-size picture column such as fullBodyImage); null = the main one.

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:missing_data_app/features/missing_data/presentation/cubits/recycle_bin/recycle_bin_cubit.dart';
 
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/layout.dart';
 import 'formatting.dart';
 
 Future<void> showRecycleBin(BuildContext context) => showDialog<void>(
@@ -36,7 +37,7 @@ class RecycleBinDialog extends StatelessWidget {
         final cubit = context.read<RecycleBinCubit>();
         return AlertDialog(
           title: const Text('Recently deleted'),
-          content: SizedBox(
+          content: DialogBody(
             width: 640,
             height: 420,
             child: s.loading && s.items.isEmpty

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../../../../core/bridge/engine_pool.dart';
 import '../../../../core/settings/app_settings.dart';
+import '../../domain/entities/field_info.dart';
 import '../../domain/entities/row.dart';
 import '../models/mappers.dart';
 
@@ -36,21 +37,30 @@ class EngineDataSource {
   Future<Json> open(String path) =>
       _map('open', {'path': path}, const Duration(minutes: 5));
   Future<Json> summary() => _map('summary');
-  Future<Json> analyze(String sheet, bool includeOptional) =>
-      _map('analyze', {'sheet': sheet, 'includeOptional': includeOptional});
+  static Map<String, Object?> _scope(GapScope s) => {
+    'includeOptional': s == GapScope.optional,
+    if (s == GapScope.arena) 'scope': 'arena',
+  };
+
+  Future<Json> analyze(String sheet, GapScope scope) =>
+      _map('analyze', {'sheet': sheet, ..._scope(scope)});
+  Future<Json> fieldInfo(String sheet) => _map('fieldInfo', {'sheet': sheet});
+  Future<Json> arena() => _map('arena');
+  Future<Json> setMany(String sheet, List<String> ids, Map<String, String> values, bool onlyEmpty) =>
+      _map('setMany', {'sheet': sheet, 'ids': ids, 'values': values, 'onlyEmpty': onlyEmpty});
   Future<Json> rows(
     String sheet,
     String? field,
     String query,
     RowSort sort,
-    bool includeOptional, [
+    GapScope scope, [
     String? generation,
   ]) => _map('rows', {
     'sheet': sheet,
     'field': field,
     'query': query,
     'sort': sort.name,
-    'includeOptional': includeOptional,
+    ..._scope(scope),
     'generation': generation,
   });
   Future<Json> row(String sheet, String id) =>
@@ -62,12 +72,14 @@ class EngineDataSource {
     bool parent,
     bool siblings,
     bool derive,
+    bool arena,
   ) async => [
     for (final p in (await _call('proposals', {
       'sheet': sheet,
       'parent': parent,
       'siblings': siblings,
       'derive': derive,
+      if (arena) 'arena': true,
     }) as List))
       Map<String, dynamic>.from(p as Map),
   ];

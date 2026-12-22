@@ -6,6 +6,7 @@ import 'package:missing_data_app/features/missing_data/presentation/cubits/struc
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_repository.dart';
+import '../support/tap_action.dart';
 import '../support/fake_studio_repository.dart';
 
 void main() {
@@ -43,7 +44,7 @@ void main() {
     tester,
   ) async {
     await openWorkbook(tester);
-    await tester.tap(find.text('Add column'));
+    await tapAction(tester, 'Add column');
     await tester.pumpAndSettle();
 
     // a bad name is refused in the dialog
@@ -85,7 +86,7 @@ void main() {
       await tester.tap(find.text('Dran Sword'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Duplicate as variant'));
+      await rowAction(tester, 'Duplicate as variant');
       await tester.pumpAndSettle();
       expect(repo.rowsData['204'], isNotNull);
       expect(repo.rowsData['204']!['parentPartId'], '65');
@@ -106,7 +107,7 @@ void main() {
       );
       expect(find.textContaining('variant of #65'), findsWidgets);
 
-      await tester.tap(find.text('New row'));
+      await tapAction(tester, 'New row');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Name'),
@@ -147,12 +148,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Apply 1'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Duplicate as variant'));
+    await rowAction(tester, 'Duplicate as variant');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dran Sword').first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Change log'));
+    await tapAction(tester, 'Change log');
     await tester.pumpAndSettle();
     expect(
       find.textContaining('2 change(s) made with the missing data tool'),

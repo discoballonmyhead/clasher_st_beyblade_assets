@@ -56,7 +56,19 @@ class RowDetail extends Equatable {
     required this.image,
     this.customFields = const [],
     this.extraImages = const {},
+    this.arenaMissing = const [],
+    this.arenaPick,
+    this.linkNames = const {},
   });
+
+  /// Columns the Bey Arena needs that are empty.
+  final List<String> arenaMissing;
+
+  /// The abilities the arena gives this part by itself while the abilities column is blank.
+  final String? arenaPick;
+
+  /// Names behind id columns (parentPartId, splitTopDataId ...).
+  final Map<String, String> linkNames;
 
   final int row;
   final String id;
@@ -83,6 +95,6 @@ class RowDetail extends Equatable {
   }
 
   @override
-  List<Object?> get props => [row, id, parentId, updatedAt, fields, values, missing, image?.length, customFields,
+  List<Object?> get props => [row, id, parentId, updatedAt, fields, values, missing, image?.length, customFields, arenaMissing, arenaPick, linkNames,
         [for (final e in extraImages.entries) '${e.key}:${e.value?.length}']];
 }

@@ -53,7 +53,7 @@ class _NameDialogState extends State<_NameDialog> {
         title: Text('New row in ${widget.sheet}'),
         content: SizedBox(
           width: 420,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             TextField(
               controller: _name,
               autofocus: true,
@@ -64,7 +64,7 @@ class _NameDialogState extends State<_NameDialog> {
             Text('It gets the next free id; fill in the rest in the editor. For a recolor of an existing part, '
                 'use "Duplicate as variant" on that part instead.',
                 style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ]),
+          ])),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
