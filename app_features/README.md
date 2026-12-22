@@ -172,8 +172,10 @@ register your own `ContributorIdentity` before `ContributionsDependencies.init()
 * `presentation/`: `MissingListCubit` / `MissingListPage`, `FillMissingCubit` / `FillMissingPage`, `ContributeCubit`
   / `ContributePage` and `ContributeSettingsTile`, built from plain Material widgets. Restyle them with the Holo
   components and TrTokens texts as you like.
-* The `/send` route's `extra` can be a `ContributionTarget`, to open the page on a specific part, e.g. from a "Send
-  a picture of this" button.
+* `ContributePictureButton` ("Add a picture", or "Send a better picture") is on the part, box and accessory pages. It
+  opens the `/send` route with a `ContributionTarget` as `extra`, so the page starts on that entry. The blader pop-up
+  passes `(ContributionTarget, ContributionKind)`, to start on the portrait or the full-body picture. It uses the
+  app's `HoloActionButton` (`core/widgets/holow_components.dart`).
 
 ## How the data gets in
 * `catalog.zip` (download) and the bundled assets carry `stockCombos.json` and `bladers.json` when the catalog has

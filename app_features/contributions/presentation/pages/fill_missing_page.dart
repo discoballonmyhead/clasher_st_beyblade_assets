@@ -1,6 +1,6 @@
 import 'package:clasher_st/features/contributions/domain/entities.dart';
 import 'package:clasher_st/features/contributions/presentation/cubit/missing_cubits.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 

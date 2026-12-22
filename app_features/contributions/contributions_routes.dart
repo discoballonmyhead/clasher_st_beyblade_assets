@@ -5,12 +5,12 @@ import 'package:clasher_st/features/contributions/presentation/cubit/missing_cub
 import 'package:clasher_st/features/contributions/presentation/pages/contribute_page.dart';
 import 'package:clasher_st/features/contributions/presentation/pages/fill_missing_page.dart';
 import 'package:clasher_st/features/contributions/presentation/pages/missing_list_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-/// Add [routes] to the app's router (next to the settings routes). Nothing else in the app links here except
-/// the settings tile, so the feature stays isolated.
+/// Add [routes] to the app's router (next to the settings routes). The settings tile, the picture
+/// buttons on the part, box and accessory pages, and the blader pop-up link here.
 class ContributionsRoutes {
   const ContributionsRoutes._();
 
@@ -18,7 +18,8 @@ class ContributionsRoutes {
   static const contribute = '/settings/contribute';
 
   /// Free-form: send a picture of anything. `extra` may be a [ContributionTarget] to start from (e.g. a "send a
-  /// picture of this" button on a part page).
+  /// picture of this" button on a part page), or `(ContributionTarget, ContributionKind)` for a blader's full-body
+  /// picture.
   static const send = '/settings/contribute/send';
 
   /// One entry's missing fields. `extra` is `(WantedItem, WantedSheet?)`.
@@ -34,12 +35,21 @@ class ContributionsRoutes {
         ),
         GoRoute(
           path: send,
-          builder: (context, state) => BlocProvider(
-            create: (_) => sl<ContributeCubit>(
-              param1: state.extra is ContributionTarget ? state.extra as ContributionTarget : null,
-            )..start(),
-            child: const ContributePage(),
-          ),
+          builder: (context, state) {
+            final (target, kind) = switch (state.extra) {
+              final ContributionTarget t => (t, null),
+              (final ContributionTarget t, final ContributionKind k) => (t, k),
+              _ => (null, null),
+            };
+            return BlocProvider(
+              create: (_) {
+                final cubit = sl<ContributeCubit>(param1: target);
+                if (kind != null) cubit.setKind(kind);
+                return cubit..start();
+              },
+              child: const ContributePage(),
+            );
+          },
         ),
         GoRoute(
           path: fill,

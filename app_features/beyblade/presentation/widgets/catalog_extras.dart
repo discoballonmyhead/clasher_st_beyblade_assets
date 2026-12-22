@@ -229,9 +229,9 @@ Future<void> showBladerSheet(BuildContext context, Blader blader) =>
             type: 'bladers', id: blader.bladerId, name: blader.name);
         // Captured now: the sheet's own context goes away once it closes.
         final router = GoRouter.of(context);
-        void contribute() {
+        void contribute(ContributionKind kind) {
           Navigator.of(context).pop();
-          router.push(ContributionsRoutes.contribute, extra: target);
+          router.push(ContributionsRoutes.send, extra: (target, kind));
         }
 
         return SafeArea(
@@ -275,14 +275,15 @@ Future<void> showBladerSheet(BuildContext context, Blader blader) =>
                       label: Text(blader.imageUrl == null
                           ? 'Add a portrait'
                           : 'Better portrait'),
-                      onPressed: contribute,
+                      onPressed: () => contribute(ContributionKind.image),
                     ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.accessibility_new, size: 18),
                       label: Text(blader.fullBodyImageUrl == null
                           ? 'Add a full-body picture'
                           : 'Better full-body picture'),
-                      onPressed: contribute,
+                      onPressed: () =>
+                          contribute(ContributionKind.fullBodyImage),
                     ),
                   ],
                 ),
