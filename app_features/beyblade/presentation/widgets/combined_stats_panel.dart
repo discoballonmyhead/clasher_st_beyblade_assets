@@ -4,7 +4,7 @@ import 'package:clasher_st/features/beyblade/presentation/widgets/loyalty_badge.
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/holo_stat_panel.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/holo_stat_radar.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/stat_graph_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A build's combined stats (every part's six stats added up) in the
 /// builder and on the display page: a header line with the mass, the

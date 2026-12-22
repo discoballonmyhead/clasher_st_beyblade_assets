@@ -1,7 +1,7 @@
 import 'package:clasher_st/core/widgets/app_info_chip.dart';
 import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'stat_style.dart';
 

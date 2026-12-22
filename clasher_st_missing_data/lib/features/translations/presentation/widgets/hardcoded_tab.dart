@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/translation_models.dart';
 import '../../domain/repositories/translation_repository.dart';
 import '../cubits/translation_cubit.dart';
@@ -80,7 +81,7 @@ class _HardcodedTabState extends State<HardcodedTab> {
         final pickable = _picked
             .where((t) => !problems.containsKey(t))
             .toList();
-        return Column(
+        return FitOrScroll(minWidth: 360, minHeight: 560, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
@@ -119,7 +120,8 @@ class _HardcodedTabState extends State<HardcodedTab> {
                   ),
                   const SizedBox(width: 12),
                   const Text('Section in the app:'),
-                  DropdownButton<String>(
+                  SizedBox(width: 260, child: DropdownButton<String>(
+ isExpanded: true,
                     value: _section,
                     onChanged: (v) => setState(() => _section = v ?? 'NEW'),
                     items: [
@@ -129,7 +131,7 @@ class _HardcodedTabState extends State<HardcodedTab> {
                       })
                         DropdownMenuItem(value: sec, child: Text(sec)),
                     ],
-                  ),
+                  )),
                   FilledButton.icon(
                     onPressed: pickable.isEmpty || s.busy != null
                         ? null
@@ -306,7 +308,7 @@ class _HardcodedTabState extends State<HardcodedTab> {
                 ),
               ),
           ],
-        );
+        ));
       },
     );
   }

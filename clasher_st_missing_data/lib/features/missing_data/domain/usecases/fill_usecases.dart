@@ -5,7 +5,7 @@ import '../repositories/missing_data_repository.dart';
 class GetFillProposals {
   const GetFillProposals(this._repo);
   final MissingDataRepository _repo;
-  Future<Result<List<FillProposal>>> call(String sheet) => _repo.proposals(sheet);
+  Future<Result<List<FillProposal>>> call(String sheet, {bool arena = false}) => _repo.proposals(sheet, arena: arena);
 }
 
 class ApplyFillProposals {

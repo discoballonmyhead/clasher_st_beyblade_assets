@@ -25,6 +25,8 @@ class RowEditorCubit extends Cubit<RowEditorState> {
        super(const RowEditorState()) {
     _sub = changes.stream.listen((c) {
       if (c == DataChange.workbookOpened || c == DataChange.idsChanged) {
+        _refused.clear();
+        _asked++; // a row still loading belongs to what was open before
         emit(
           const RowEditorState(),
         ); // never keep editing a row under an id that may be another row's now
@@ -47,15 +49,43 @@ class RowEditorCubit extends Cubit<RowEditorState> {
   final DataChangeNotifier _changes;
   late final StreamSubscription<DataChange> _sub;
 
+  /// Typed values a row refused when it was left ("sheet#id" -> drafts): shown again when it is opened.
+  final _refused = <String, Map<String, String>>{};
+  int _asked = 0;
+
+  /// Opens a row. Values typed on the row being left are applied first (undo takes them back), so clicking
+  /// another row never loses them.
   Future<void> load(String sheet, String id) async {
-    emit(state.copyWith(sheet: sheet, loading: true));
+    final ask = ++_asked;
+    final left = state;
+    final same = left.sheet == sheet && left.detail?.id == id;
+    String? message, error;
+    if (!same && left.detail != null && left.hasDrafts) {
+      final from = left.detail!.id;
+      emit(state.copyWith(drafts: const {}));
+      final res = await _updateRow(left.sheet!, from, left.drafts);
+      res.fold(
+        (f) {
+          _refused['${left.sheet}#$from'] = left.drafts;
+          error = "#$from wasn't changed: ${f.message}. What you typed is kept on that row.";
+        },
+        (n) {
+          if (n > 0) message = '#$from: $n field(s) changed - save to keep';
+          _changes.notify(DataChange.rowsEdited);
+        },
+      );
+    }
+    if (isClosed) return;
+    emit(state.copyWith(sheet: sheet, loading: true, message: message, error: error));
     final res = await _getRow(sheet, id);
+    if (isClosed || ask != _asked) return; // another row was clicked meanwhile
     res.fold(
       (f) => emit(state.copyWith(loading: false, error: f.message)),
       (d) => emit(
         RowEditorState(
           sheet: sheet,
           detail: d,
+          drafts: same ? state.drafts : _refused.remove('$sheet#$id') ?? const {},
           newImage: state.newImage,
           imageField: state.imageField,
           pickTick: state.pickTick,

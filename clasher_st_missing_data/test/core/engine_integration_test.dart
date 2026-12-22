@@ -5,6 +5,7 @@ import 'package:missing_data_app/core/bridge/engine_pool.dart';
 import 'package:missing_data_app/core/error/failure.dart';
 import 'package:missing_data_app/features/missing_data/data/datasources/engine_data_source.dart';
 import 'package:missing_data_app/features/missing_data/data/repositories/missing_data_repository_impl.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/field_info.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/row.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/structure.dart';
 import 'package:missing_data_app/core/settings/app_settings.dart';
@@ -99,25 +100,25 @@ void main() {
     expect(
       (await repo.addColumn(
         sheets: [tab, 'Parts_X_Bits'],
-        name: 'tipShape',
+        name: 'gripFeel',
         inherit: true,
       )) is Ok,
       isTrue,
     );
-    final dup = await repo.addColumn(sheets: [tab], name: 'tipShape');
+    final dup = await repo.addColumn(sheets: [tab], name: 'gripFeel');
     expect(
       dup.fold((f) => f.message, (_) => ''),
       contains('already has a column'),
     );
     final cols = (await repo.columns(tab)).valueOrNull!;
-    expect(cols.last.name, 'tipShape');
+    expect(cols.last.name, 'gripFeel');
     expect(cols.last.custom && cols.last.inherit, isTrue);
     final gap = (await repo.analyze(tab)).valueOrNull!.fields
-        .firstWhere((f) => f.field == 'tipShape');
+        .firstWhere((f) => f.field == 'gripFeel');
     expect(gap.custom, isTrue);
 
     final base = (await repo.rows(tab)).valueOrNull!.rows.first.id;
-    await repo.updateRow(tab, base, {'tipShape': 'flat'});
+    await repo.updateRow(tab, base, {'gripFeel': 'flat'});
     final id = (await repo.addRow(
       tab,
       copyFrom: base,
@@ -127,11 +128,11 @@ void main() {
     final v = (await repo.row(tab, id)).valueOrNull!;
     expect(v.parentId, base);
     expect(
-      v.values['tipShape'],
+      v.values['gripFeel'],
       'flat',
       reason: 'inherited custom column copied',
     );
-    expect(v.customFields, contains('tipShape'));
+    expect(v.customFields, contains('gripFeel'));
 
     final log = (await repo.editLog()).valueOrNull!;
     expect(log.entries.first.action, 'add_row');
@@ -159,11 +160,39 @@ void main() {
     await repo.open(workbook);
     expect(
       (await repo.columns(tab)).valueOrNull!
-          .any((c) => c.name == 'tipShape' && c.custom),
+          .any((c) => c.name == 'gripFeel' && c.custom),
       isTrue,
     );
     expect((await repo.editLog()).valueOrNull!.total, 3);
     expect((await repo.summary()).valueOrNull!.customColumns, 2);
+  }, skip: hasTools ? false : 'missing_data_tool.py not found next to the app');
+
+  test('what the arena needs, and one value on many rows, against the real engine', () async {
+    await repo.open(workbook);
+    const tab = 'Parts_X_Blades';
+
+    final infos = (await repo.fieldInfo(tab)).valueOrNull!;
+    expect(infos['recoil']!.kind, FieldKind.rating);
+    expect(infos['abilities']!.kind, FieldKind.abilities);
+    expect(infos['diameterMm']!.unit, 'mm');
+    final arena = (await repo.arenaInfo()).valueOrNull!;
+    expect(arena.abilities.map((a) => a.id), containsAll(['harden', 'magnet']));
+    expect((await repo.summary()).valueOrNull!.sheets.firstWhere((s) => s.name == tab).arenaMissing, isNotNull);
+    expect(
+      (await repo.analyze(tab, scope: GapScope.arena)).valueOrNull!.fields.map((f) => f.field),
+      contains('recoil'),
+    );
+
+    final ids = [for (final r in (await repo.rows(tab)).valueOrNull!.rows) r.id];
+    await repo.updateRow(tab, ids.first, {'recoil': '7'});
+    expect((await repo.updateRows(tab, ids, {'recoil': '2.5'}, onlyEmpty: true)).valueOrNull, greaterThan(0));
+    expect((await repo.row(tab, ids.first)).valueOrNull!.values['recoil'], 7);
+    expect((await repo.row(tab, ids.last)).valueOrNull!.values['recoil'], 2.5);
+    expect((await repo.updateRows(tab, ids, {'recoil': '99'})).fold((f) => f.message, (_) => ''), contains('between 0 and 10'));
+    expect((await repo.updateRows(tab, ids, {'abilities': 'nope'})).fold((f) => f.message, (_) => ''), contains('nope'));
+    await repo.undo(); // all rows at once
+    expect((await repo.row(tab, ids.last)).valueOrNull!.values['recoil'], isNot(2.5));
+    await repo.undo();
   }, skip: hasTools ? false : 'missing_data_tool.py not found next to the app');
 
   test('a session stopped without saving loses nothing: reopen offers the edits back', () async {

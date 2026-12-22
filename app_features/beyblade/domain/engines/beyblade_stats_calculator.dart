@@ -19,5 +19,8 @@ class BeybladeStatsCalculator {
   /// What each part adds to [key], in build order -- for a combo's breakdown.
   List<(BeybladePart, StatValue)> contributions(
           List<BeybladePart> parts, StatKey key) =>
-      [for (final p in parts) if (p.stats[key].isProvided) (p, p.stats[key])];
+      [
+        for (final p in parts)
+          if (p.stats[key].isProvided) (p, p.stats[key])
+      ];
 }

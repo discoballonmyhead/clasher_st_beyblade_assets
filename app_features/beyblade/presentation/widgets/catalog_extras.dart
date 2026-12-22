@@ -8,7 +8,7 @@ import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thu
 import 'package:clasher_st/features/contributions/contributions_routes.dart';
 import 'package:clasher_st/features/contributions/domain/entities.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -118,7 +118,8 @@ class _ComboStatsButtonState extends State<_ComboStatsButton> {
     setState(() => _busy = false);
     if (bey == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Some of this combo\'s parts aren\'t in the catalog on this device yet.')));
+          content: Text(
+              'Some of this combo\'s parts aren\'t in the catalog on this device yet.')));
       return;
     }
     await showComboStats(context, bey, title: widget.combo.name);
@@ -153,7 +154,8 @@ class BladersSection extends StatelessWidget {
       children: [
         HoloSectionLabel(
           title: 'Used in the show by',
-          subtitle: bladers.length == 1 ? '1 blader' : '${bladers.length} bladers',
+          subtitle:
+              bladers.length == 1 ? '1 blader' : '${bladers.length} bladers',
           index: index,
         ),
         SizedBox(height: rc.sm),
@@ -211,6 +213,7 @@ class BladerChip extends StatelessWidget {
 
 Future<void> showBladerSheet(BuildContext context, Blader blader) =>
     showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -230,6 +233,7 @@ Future<void> showBladerSheet(BuildContext context, Blader blader) =>
           Navigator.of(context).pop();
           router.push(ContributionsRoutes.contribute, extra: target);
         }
+
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -248,14 +252,15 @@ Future<void> showBladerSheet(BuildContext context, Blader blader) =>
                   const SizedBox(height: 6),
                   Text(blader.description!,
                       textAlign: TextAlign.center,
-                      style: tt.bodyMedium
-                          ?.copyWith(color: cs.onSurfaceVariant)),
+                      style:
+                          tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                 ],
                 if (blader.credits != null) ...[
                   const SizedBox(height: 8),
                   Text('Credits: ${blader.credits}',
                       textAlign: TextAlign.center,
-                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                      style:
+                          tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
                 const SizedBox(height: 14),
                 // The two kinds of blader picture: the portrait (avatar)

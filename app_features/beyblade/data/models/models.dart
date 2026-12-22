@@ -59,6 +59,7 @@ class _SharedPartFieldsModel {
         bladerIds = parseIdList(ciGet(row, 'bladerIDs')),
         credits = nullableString(ciGet(row, 'credits')),
         description = nullableString(ciGet(row, 'description')),
+        abilities = nullableString(ciGet(row, 'abilities')),
         stats = parseStats(row),
         mass = parseDouble(ciGet(row, 'mass')) ?? 0,
         legalityRaw = requiredString(row, 'wbolegality'),
@@ -82,6 +83,7 @@ class _SharedPartFieldsModel {
   final List<String> bladerIds;
   final String? credits;
   final String? description;
+  final String? abilities;
 
   /// The six stats with the row's dynamicStat / twoStat flags applied.
   final StatBlock stats;
@@ -98,12 +100,22 @@ class BladeModel {
         spinDirectionRaw = requiredString(row, 'spinDir'),
         hasIntegratedRatchet =
             parseBool(firstOf(row, ['integratedRathet', 'integratedRatchet'])),
-        requiresSimpleRatchet = parseBool(ciGet(row, 'requiresSimpleRatchet'));
+        requiresSimpleRatchet = parseBool(ciGet(row, 'requiresSimpleRatchet')),
+        diameterMm = parseDouble(ciGet(row, 'diameterMm')),
+        contactPoints = parseInt(ciGet(row, 'contactPoints')),
+        unbalance = parseDouble(ciGet(row, 'unbalance')),
+        recoil = parseDouble(ciGet(row, 'recoil')),
+        splitMode = nullableString(ciGet(row, 'splitMode')),
+        splitTopDataId = nullableString(ciGet(row, 'splitTopDataId')),
+        splitBottomDataId = nullableString(ciGet(row, 'splitBottomDataId'));
 
   final _SharedPartFieldsModel _shared;
   final String archetypeRaw, spinDirectionRaw;
   final bool hasIntegratedRatchet;
   final bool requiresSimpleRatchet;
+  final double? diameterMm, unbalance, recoil;
+  final int? contactPoints;
+  final String? splitMode, splitTopDataId, splitBottomDataId;
 
   Blade toEntity() => Blade(
         dataId: _shared.dataId,
@@ -132,6 +144,14 @@ class BladeModel {
         stats: _shared.stats,
         hasIntegratedRatchet: hasIntegratedRatchet,
         requiresSimpleRatchet: requiresSimpleRatchet,
+        diameterMm: diameterMm,
+        contactPoints: contactPoints,
+        unbalance: unbalance,
+        recoil: recoil,
+        splitMode: splitMode,
+        splitTopDataId: splitTopDataId,
+        splitBottomDataId: splitBottomDataId,
+        abilities: _shared.abilities,
       );
 }
 
@@ -141,12 +161,15 @@ class RatchetModel {
       : _shared = _SharedPartFieldsModel(row),
         protrusions = parseInt(ciGet(row, 'protrusions')),
         heightMm = parseDouble(ciGet(row, 'heightMm')),
-        isSimple = parseBool(ciGet(row, 'simpleRatchet'));
+        isSimple = parseBool(ciGet(row, 'simpleRatchet')),
+        unbalance = parseDouble(ciGet(row, 'unbalance')),
+        diameterMm = parseDouble(ciGet(row, 'diameterMm'));
 
   final _SharedPartFieldsModel _shared;
   final int? protrusions;
   final double? heightMm;
   final bool isSimple;
+  final double? unbalance, diameterMm;
 
   Ratchet toEntity() => Ratchet(
         dataId: _shared.dataId,
@@ -174,6 +197,9 @@ class RatchetModel {
         heightMm: heightMm,
         stats: _shared.stats,
         isSimple: isSimple,
+        unbalance: unbalance,
+        diameterMm: diameterMm,
+        abilities: _shared.abilities,
       );
 }
 
@@ -185,11 +211,19 @@ class BitModel {
         movementStyleRaw = requiredString(row, 'movementStyle'),
         isTwoStat = parseBool(ciGet(row, 'twoStat')),
         hasIntegratedRatchet =
-            parseBool(firstOf(row, ['integratedRathet', 'integratedRatchet']));
+            parseBool(firstOf(row, ['integratedRathet', 'integratedRatchet'])),
+        tipShape = nullableString(ciGet(row, 'tipShape')),
+        tipWidthMm = parseDouble(ciGet(row, 'tipWidthMm')),
+        tipFriction = parseDouble(ciGet(row, 'friction')),
+        aggression = parseDouble(ciGet(row, 'aggression')),
+        unbalance = parseDouble(ciGet(row, 'unbalance')),
+        orbitRadius = parseDouble(ciGet(row, 'orbitRadius'));
 
   final _SharedPartFieldsModel _shared;
   final String baseName, movementStyleRaw;
   final bool isTwoStat, hasIntegratedRatchet;
+  final String? tipShape;
+  final double? tipWidthMm, tipFriction, aggression, unbalance, orbitRadius;
 
   Bit toEntity() => Bit(
         dataId: _shared.dataId,
@@ -218,6 +252,13 @@ class BitModel {
         stats: _shared.stats,
         isTwoStat: isTwoStat,
         hasIntegratedRatchet: hasIntegratedRatchet,
+        tipShape: tipShape,
+        tipWidthMm: tipWidthMm,
+        tipFriction: tipFriction,
+        aggression: aggression,
+        unbalance: unbalance,
+        orbitRadius: orbitRadius,
+        abilities: _shared.abilities,
       );
 }
 

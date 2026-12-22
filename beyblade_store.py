@@ -67,6 +67,14 @@ README = {
         "  bladerIDs       (X Blades, LockChips) the bladers who use the part in the show: bladerIDs from the Bladers",
         "                  tab, separated by commas (BL1, BL4). Optional.",
         "",
+        "Bey Arena columns (X Blades, Ratchets, Bits), all optional; the arena uses its usual value for a blank cell:",
+        "  diameterMm, tipWidthMm   measured in mm.    contactPoints  how many edges strike (1-12).",
+        "  unbalance, recoil, friction, aggression, orbitRadius   ratings from 0 to 10.",
+        "  tipShape        flat, rush, point, taper, needle, ball, orb, gear, rubber or hexa.",
+        "  splitMode, splitTopDataId, splitBottomDataId   a blade that comes apart: topBottom + the halves' dataIDs.",
+        "  abilities       powers in the arena, e.g. harden; magnet(seconds=3). 'none' = no abilities on purpose,",
+        "                  empty = not filled in (the arena may give it one). The list is in arena_abilities.json.",
+        "",
         "Bladers          the characters who use parts in the show. bladerID = 'BL' + number, name, two optional",
         "                 pictures: image / minifiedImage (portrait) and fullBodyImage / minifiedFullBodyImage.",
         "",
@@ -231,11 +239,23 @@ class Book:
             ws.column_dimensions[get_column_letter(c)].width = 18
         return ws
 
+    def _list_column(self, list_name):
+        """Column of a list in the Lists tab, added at the end when this workbook is older than the list."""
+        ws = self._lists_sheet()
+        heads = {str(c.value): c.column for c in ws[1] if c.value not in (None, "")}
+        if list_name not in heads:
+            col = max(heads.values(), default=0) + 1
+            ws.cell(1, col, list_name).font = Font(bold=True)
+            for r, val in enumerate(S.lists()[list_name], 2):
+                ws.cell(r, col, val)
+            ws.column_dimensions[get_column_letter(col)].width = 18
+            heads[list_name] = col
+        return heads[list_name]
+
     def _validation(self, ws, col_idx, list_name):
-        names = list(S.lists())
-        if list_name not in names:
+        if list_name not in S.lists():
             return
-        lc = get_column_letter(names.index(list_name) + 1)
+        lc = get_column_letter(self._list_column(list_name))
         n = len(S.lists()[list_name]) + 1
         dv = DataValidation(type="list", formula1=f"=Lists!${lc}$2:${lc}${n + 40}", allow_blank=True,
                             showErrorMessage=False)  # warn-free: humans may type new values

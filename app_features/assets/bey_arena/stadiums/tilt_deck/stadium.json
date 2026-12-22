@@ -1,0 +1,36 @@
+{
+  "id": "tilt_deck",
+  "name": "Tilt Deck",
+  "diameterMm": 420,
+  "concavity": 1.1,
+  "description": "The whole floor leans toward the Xtreme pocket. The rail only runs along the top.",
+  "floor": {
+    "slant": 0.8,
+    "dish": {
+      "radius": 0.2,
+      "depth": 2
+    },
+    "tilt": {
+      "towards": 90,
+      "amount": 0.12
+    }
+  },
+  "spawns": [
+    [
+      -85,
+      -20
+    ],
+    [
+      85,
+      -20
+    ],
+    [
+      0,
+      -90
+    ],
+    [
+      0,
+      60
+    ]
+  ]
+}

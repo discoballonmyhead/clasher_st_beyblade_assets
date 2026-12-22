@@ -14,7 +14,7 @@ import 'package:clasher_st/features/beyblade/presentation/pages/detail_page.dart
 import 'package:clasher_st/features/beyblade/presentation/widgets/loyalty_badge.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_list_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -260,7 +260,7 @@ class _PartResultCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text('${part.code} · ${part.mass}g',
+              Text('${part.code} - ${part.mass}g',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

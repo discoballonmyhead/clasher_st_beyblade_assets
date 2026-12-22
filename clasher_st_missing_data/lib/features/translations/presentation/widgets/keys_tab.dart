@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/layout.dart';
+import '../../../../core/widgets/split_panels.dart';
 import '../../domain/entities/translation_models.dart';
 import '../cubits/translation_cubit.dart';
 import '../cubits/translation_keys_cubit.dart';
@@ -13,13 +15,16 @@ class KeysTab extends StatelessWidget {
   const KeysTab({super.key});
 
   @override
-  Widget build(BuildContext context) => const Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(flex: 5, child: _KeyList()),
-      VerticalDivider(width: 1),
-      Expanded(flex: 4, child: KeyEditor()),
-    ],
+  Widget build(BuildContext context) => const FitOrScroll(
+    minWidth: 620,
+    minHeight: 320,
+    child: SplitPanels(
+      id: 'keys',
+      panels: [
+        SplitPanel(id: 'list', min: 300, child: _KeyList()),
+        SplitPanel(id: 'editor', size: 560, min: 280, max: 1200, child: KeyEditor()),
+      ],
+    ),
   );
 }
 
@@ -51,7 +56,8 @@ class _KeyList extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                DropdownButton<String?>(
+                Flexible(child: DropdownButton<String?>(
+                  isExpanded: true,
                   value: s.missingIn,
                   hint: const Text('Any language'),
                   onChanged: keys.filterMissingIn,
@@ -66,12 +72,12 @@ class _KeyList extends StatelessWidget {
                         child: Text('Missing in ${l.code ?? l.column}'),
                       ),
                   ],
-                ),
+                )),
               ],
             ),
           ),
           SizedBox(
-            height: 44,
+            height: 44 * textScaleOf(context).clamp(1.0, 3.0),
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -119,7 +125,7 @@ class _KeyList extends StatelessWidget {
           Expanded(
             child: ListView.builder(
               itemCount: s.rows.length,
-              itemExtent: 64,
+              itemExtent: 64 * textScaleOf(context).clamp(1.0, 3.0),
               itemBuilder: (context, i) {
                 final r = s.rows[i];
                 final done = langs.length - r.missingLanguages.length;
@@ -148,11 +154,19 @@ class _KeyList extends StatelessWidget {
                   ),
                   subtitle: Row(
                     children: [
-                      for (final st in r.status.where(
-                        (x) => x != TrStatus.untranslated,
-                      ))
-                        StatusChip(st),
-                      const Spacer(),
+                      Expanded(
+                        child: ClipRect(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const NeverScrollableScrollPhysics(),
+                            child: Row(
+                              children: [
+                                for (final st in r.status.where((x) => x != TrStatus.untranslated)) StatusChip(st),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                       if (r.inSheet)
                         Text(
                           '$done/${langs.length}',
@@ -343,7 +357,10 @@ class _KeyEditorState extends State<KeyEditor> {
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Row(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         FilledButton.icon(
                           onPressed: drafts.isEmpty || s.busy != null
@@ -365,22 +382,14 @@ class _KeyEditorState extends State<KeyEditor> {
                             drafts.isEmpty ? 'Apply' : 'Apply ${drafts.length}',
                           ),
                         ),
-                        const SizedBox(width: 8),
                         if (drafts.isNotEmpty)
                           TextButton(
                             onPressed: () => setState(() => _for = null),
                             child: const Text('Discard'),
                           ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Saved to the sheet with "Save sheet"',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            textAlign: TextAlign.end,
-                          ),
+                        Text(
+                          'Saved to the sheet with "Save sheet"',
+                          style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -455,7 +464,8 @@ class _KeyEditorState extends State<KeyEditor> {
           onPressed: () =>
               pending ? ws.unmarkForApp(r.key) : ws.markForApp(r.key),
           extra: pending
-              ? DropdownButton<String>(
+              ? SizedBox(width: 260, child: DropdownButton<String>(
+ isExpanded: true,
                   value: s.addToApp[r.key],
                   onChanged: (v) => ws.markForApp(r.key, section: v),
                   items: [
@@ -469,7 +479,7 @@ class _KeyEditorState extends State<KeyEditor> {
                         child: Text(sec.isEmpty ? '(top)' : sec),
                       ),
                   ],
-                )
+                ))
               : null,
         ),
       );

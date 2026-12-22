@@ -1,7 +1,7 @@
 import 'package:clasher_st/core/constants/trc_constant_tokens.dart';
 import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 
 // Tournament kits (formerly "ban / approve lists"). Belongs with the
@@ -184,12 +184,12 @@ class PartList extends Equatable {
   bool get isEmpty =>
       kind == PartListKind.deck ? decks.isEmpty : partCount == 0;
 
-  /// "12 parts" / "3 decks · 3 combos".
+  /// "12 parts" / "3 decks - 3 combos".
   String get sizeLabel => kind == PartListKind.deck
       ? '${deckCount == 1 ? TrTokens.kitOneDeck.tr : TrTokens.kitDecksCount.trParams({
                   'count': deckCount
                 })}'
-          ' · ${comboCount == 1 ? TrTokens.oneComboTxt.tr : TrTokens.combosTxt.trParams({
+          ' - ${comboCount == 1 ? TrTokens.oneComboTxt.tr : TrTokens.combosTxt.trParams({
                   'count': comboCount
                 })}'
       : TrTokens.partsCountFormat.tr.replaceFirst('%s', '$partCount');

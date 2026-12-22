@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../core/services/data_change_notifier.dart';
 import '../../../../../core/settings/app_settings.dart';
+import '../../../domain/entities/field_info.dart';
 import '../../../domain/entities/row.dart';
 import '../../../domain/usecases/sheet_usecases.dart';
 import 'sheet_state.dart';
@@ -25,7 +26,7 @@ class SheetCubit extends Cubit<SheetState> {
        ) {
     _sub = changes.stream.listen((c) {
       if (c == DataChange.workbookOpened) {
-        emit(const SheetState().copyWith(sort: state.sort, generation: () => state.generation));
+        emit(SheetState(sort: state.sort, scope: state.scope, generation: state.generation));
       } else if (c == DataChange.idsChanged && state.sheet != null) {
         emit(state.copyWith(selected: const {}, focusedId: () => null));
         refresh();
@@ -46,7 +47,7 @@ class SheetCubit extends Cubit<SheetState> {
       SheetState(
         sheet: sheet,
         sort: state.sort,
-        includeOptional: state.includeOptional,
+        scope: state.scope,
         loading: true,
         generation: state.generation,
       ),
@@ -58,13 +59,13 @@ class SheetCubit extends Cubit<SheetState> {
     final sheet = state.sheet;
     if (sheet == null) return;
     emit(state.copyWith(loading: true));
-    final a = await _analyze(sheet, includeOptional: state.includeOptional);
+    final a = await _analyze(sheet, scope: state.scope);
     final r = await _listRows(
       sheet,
       field: state.field,
       query: state.query,
       sort: state.sort,
-      includeOptional: state.includeOptional,
+      scope: state.scope,
       generation: state.generation,
     );
     if (sheet != state.sheet) return; // tab changed meanwhile
@@ -110,7 +111,7 @@ class SheetCubit extends Cubit<SheetState> {
     if (generation == state.generation && keep) return;
     if (!keep) {
       if (tabs.isEmpty) {
-        emit(SheetState(sort: state.sort, includeOptional: state.includeOptional, generation: generation));
+        emit(SheetState(sort: state.sort, scope: state.scope, generation: generation));
         return;
       }
       emit(state.copyWith(generation: () => generation, selected: const {}));
@@ -121,8 +122,9 @@ class SheetCubit extends Cubit<SheetState> {
     await refresh();
   }
 
-  Future<void> toggleOptional() async {
-    emit(state.copyWith(includeOptional: !state.includeOptional));
+  /// What counts as missing. Picking the current one again goes back to the usual columns.
+  Future<void> setScope(GapScope scope) async {
+    emit(state.copyWith(scope: scope == state.scope ? GapScope.usual : scope, field: () => null));
     await refresh();
   }
 
@@ -138,6 +140,14 @@ class SheetCubit extends Cubit<SheetState> {
   void clearSelection() => emit(state.copyWith(selected: const {}));
 
   void focus(String id) => emit(state.copyWith(focusedId: () => id));
+
+  /// Focus the listed row [by] places away from the focused one (stops at both ends).
+  void step(int by) {
+    if (state.rows.isEmpty) return;
+    final at = state.rows.indexWhere((r) => r.id == state.focusedId);
+    final to = at < 0 ? (by > 0 ? 0 : state.rows.length - 1) : (at + by).clamp(0, state.rows.length - 1);
+    if (to != at) focus(state.rows[to].id);
+  }
 
   /// Focus the next row (after the focused one) that still misses something.
   void nextGap() {

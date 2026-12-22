@@ -7,7 +7,7 @@ import 'package:clasher_st/core/widgets/holo_extras.dart';
 import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/part_list_editcubit/part_list_edit_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_list_editor.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 

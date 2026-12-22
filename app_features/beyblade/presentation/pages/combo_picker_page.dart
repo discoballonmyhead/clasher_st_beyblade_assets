@@ -6,7 +6,7 @@ import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/combo_decks_paged_cubit/combo_decks_paged_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/paged_list_view.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/resolved_minified_bey_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 

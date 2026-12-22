@@ -155,7 +155,10 @@ class _ExportTabState extends State<ExportTab> {
                 'Off: such packs are written and the problems listed (the app shows those keys oddly).',
               ),
             ),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilledButton.icon(
                   onPressed: s.summary?.sheet != null && s.busy == null
@@ -164,7 +167,6 @@ class _ExportTabState extends State<ExportTab> {
                   icon: const Icon(Icons.inventory_2_outlined),
                   label: const Text('Build packs'),
                 ),
-                const SizedBox(width: 8),
                 if (s.dirty)
                   Text(
                     'The sheet has unsaved changes - packs use them; save the sheet too.',

@@ -19,7 +19,7 @@ import 'package:clasher_st/features/beyblade/b_routes/beyblade_routes.dart';
 import 'package:clasher_st/features/beyblade/parts_list.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/parts_list_cubit/parts_list_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_list_editor.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 

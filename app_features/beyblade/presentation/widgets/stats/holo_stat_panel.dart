@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/loyalty_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'holo_stat_radar.dart';
 import 'holo_stat_rows.dart';

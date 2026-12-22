@@ -8,6 +8,7 @@ Humans manage three Excel workbooks → the packager turns them into `data/*.jso
 | file | what it does |
 |---|---|
 | `beyblade_schema.py` | the layout: generations, part types, sheets, columns, release-code series |
+| `beyblade_arena.py`, `arena_abilities.json` | what the Bey Arena needs to know about a part: the columns, what each may hold, the abilities, starting values |
 | `make_sample_workbooks.py` | builds the 3 workbooks (`samples/` = with example rows; `--empty DIR` = blank store) |
 | `fandom_scraper.py` | polite, resumable wiki scraper that fills the workbooks |
 | `beyblade_data.py` | packager: workbooks → `data/` (PNG in the sheet → WebP) |
@@ -20,6 +21,7 @@ Humans manage three Excel workbooks → the packager turns them into `data/*.jso
 | `translation_tool.py` | translations for any Flutter app: reads its TrTokens / default English / language registry (never writes the project), keeps the sheet in step, checks placeholders, exports the constants and builds `lang_<code>.zip` packs. Used by Clasher Studio's Translations section |
 | `studio_tool.py` | engine behind Clasher Studio's Publish and Scrapers sections: hobbies/generations (`studio_workspace.json`), packaging profiles (`packaging_profiles.json`), package → commit + push → release files → GitHub release (git + gh), scraper targets, settings and per-generation code (`scrapers/<hobby>/<generation>.py`) |
 | `clasher_st_missing_data/` | **Clasher Studio**, the Flutter desktop app that does all of the above from one window: Data (missing data, by hobby and generation, workbooks as tabs), Translations, Publish (data release, language packs, packaging profiles, history), Scrapers – see its README |
+| `tests/` | checks for the arena data: `python -m pytest tests` |
 | `tk_ui.py` | shared look and helpers for the Python GUIs (theme, remembered settings, background jobs, status bar) |
 
 **Speed and convenience (all tools):** image encoding uses every CPU core (the packager went from 23.6 s to 7.4 s on
@@ -72,6 +74,21 @@ by hand in the missing data tool.
   python fandom_scraper.py --scope products --refresh-existing
   ```
   Stock combo descriptions are typed by hand (Clasher Studio); the app shows them on product and part pages.
+
+**Bey Arena (all optional):** a blank cell means "not filled in", and the arena uses its usual value for that kind of
+part. Filled cells are what make two attack blades play differently.
+
+| tab | columns |
+|---|---|
+| `Parts_X_Blades` | `diameterMm`, `contactPoints`, `unbalance`, `recoil`, `abilities`, and for a blade that comes apart `splitMode`, `splitTopDataId`, `splitBottomDataId` |
+| `Parts_X_Ratchets` | `diameterMm`, `unbalance`, `abilities` |
+| `Parts_X_Bits` | `tipShape`, `tipWidthMm`, `friction`, `aggression`, `unbalance`, `orbitRadius`, `abilities` |
+
+* Ratings go from 0 to 10. Diameters and tip widths are measured in mm and never guessed.
+* `abilities`: `harden; magnet(seconds=3)`, or `none` for none on purpose. The list: `app_features/bey_arena/ABILITIES.md`.
+* Existing workbooks get the columns the first time you open them in the tool or Clasher Studio (save to keep).
+* In Clasher Studio, the **Bey Arena** chip lists what is missing. Auto-fill offers starting values for the ratings, tip
+  shapes and abilities.
 
 **3D models, stock combos and bladers (all optional):**
 * `model3d` on every part tab and on `StockCombos`: a `.glb` file (path relative to the workbook's folder, e.g.

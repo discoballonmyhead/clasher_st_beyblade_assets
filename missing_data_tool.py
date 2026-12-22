@@ -59,6 +59,7 @@ from datetime import datetime, timezone
 
 from PIL import Image
 
+import beyblade_arena as ARENA
 import beyblade_schema as S
 from beyblade_store import Book, norm_name
 
@@ -70,7 +71,8 @@ OPTIONAL = {"parentPartId", "variantLabel", "updated_at", "deleted", "incomplete
             "illustrator", "legality", "description", "subType", "productID", "lastKnownCode",
             # optional extras: 3D models, who uses a part in the show, the parts a stock combo may not have
             S.MODEL_3D, S.BLADER_IDS, S.CREDITS, "bladeDataID", "ratchetDataID", "lockChipDataID", "overBladeDataID",
-            "metalBladeDataID", "mainBladeDataID", "assistBladeDataID"}
+            "metalBladeDataID", "mainBladeDataID", "assistBladeDataID",
+            *ARENA.ALL_COLUMNS}  # the arena has a usual value for a blank cell; see the "arena" view
 # The six-stat columns every X stat part got later (height, plus dash / burstRes beyond bits) and the two-number
 # flags: blank means 0 / no, so they're never counted as missing. Bits have always had dash and burstRes.
 LATER_STATS = {"height", "dash", "burstRes", S.DYNAMIC_STAT}
@@ -91,12 +93,16 @@ INHERIT = {"name", "type", "spinDir", "attack", "defense", "stamina", "height", 
            "productType", "currency", "region", "releaseDate", "itemCost",
            # cards: parallels share these with the base card
            "setCode", "setName", "cardNumber", "subtitle", "cardType", "attribute", "cost", "power",
-           "battleEdge", "spinStrength", "effectText", "loreText"}
+           "battleEdge", "spinStrength", "effectText", "loreText",
+           # the arena: a recolor is shaped like its base part (split halves are other rows, so those stay)
+           *(ARENA.ALL_COLUMNS - set(ARENA.SPLIT_IDS))}
 # Fields that don't change between releases of the same part
 STABLE = {"type", "spinDir", "attack", "defense", "stamina", "height", "wbolegality", "system", "layerComponent",
           S.DYNAMIC_STAT, S.DUAL_MODE,
           S.SIMPLE_RATCHET, S.REQUIRES_SIMPLE_RATCHET,
-          "movementStyle", "baseName", "protrusions", "heightMm", "dash", "burstRes", "discType"}
+          "movementStyle", "baseName", "protrusions", "heightMm", "dash", "burstRes", "discType",
+          *(ARENA.ALL_COLUMNS - set(ARENA.SPLIT_IDS))}
+PARENT_LINKS = {"parentPartId", "parentCardId", "parentProductId", "parentSetId", "variantLabel"}
 PARENT_COL = {"dataID": ("parentPartId", "parentCardId"), "productID": ("parentProductId",),
               "setID": ("parentSetId",)}
 
@@ -206,6 +212,19 @@ def cell_value(field, v):
     return v
 
 
+def arena_value(sheet, field, v):
+    """An arena column's value in its stored form. ValueError says what the column takes."""
+    v, problem = ARENA.clean(json_name(sheet), field, v)
+    if problem:
+        raise ValueError(problem)
+    return v
+
+
+def arena_missing(sheet, row):
+    """The arena columns a part should have and doesn't (never the ones only a few parts need)."""
+    return [c for c in ARENA.essential(json_name(sheet)) if blank(row.get(c))]
+
+
 def parse_value(text):
     t = str(text).strip()
     if t == "":
@@ -284,8 +303,9 @@ def _ratchet_from_name(name):
     return (int(m.group(1)), int(m.group(2))) if m else (None, None)
 
 
-def propose_fills(book, sheet, parent=True, siblings=True, derive=True):
-    """-> [(row_number, row_id, field, new_value, source)] for blank cells only."""
+def propose_fills(book, sheet, parent=True, siblings=True, derive=True, arena=False):
+    """arena: also offer the Bey Arena's usual values (guesses to tune, so only when asked).
+    -> [(row_number, row_id, field, new_value, source)] for blank cells only."""
     idc, _, _ = sheet_info(sheet)
     rows = [(r, x) for r, x in book.rows(book.wb[sheet]) if not is_deleted(x)]
     hdr = book.headers(book.wb[sheet])
@@ -341,6 +361,11 @@ def propose_fills(book, sheet, parent=True, siblings=True, derive=True):
                     v = next(iter(vals.values()))
                     for r, x in members:
                         add(r, x, f, v, f"same name: {len(have)} other row(s) say so, none disagree")
+
+    if arena:
+        for r, x in rows:
+            for f, v, why in ARENA.suggestions(json_name(sheet), x):
+                add(r, x, f, v, why)
     return out
 
 
@@ -363,7 +388,7 @@ def apply_fills(book, sheet, fills):
 
 PACKAGE_SKIP = {"imageUrl", "imageHash", "minifiedImageUrl", "minifiedImageHash", "updated_at"}
 ID_LIKE = {"dataID", "parentPartId", "productID", "parentProductId", "partDataID", "setID", "parentSetId",
-           "parentCardId", "linkedPartDataID"}
+           "parentCardId", "linkedPartDataID", *ARENA.SPLIT_IDS}
 
 
 def json_name(sheet):
@@ -600,7 +625,7 @@ def set_value(book, sheet, row_id, field, value):
     hdr = book.headers(ws)
     if field not in hdr:
         raise ValueError(f"{sheet} has no column '{field}'")
-    ws.cell(r, hdr[field]).value = cell_value(field, value)
+    ws.cell(r, hdr[field]).value = arena_value(sheet, field, cell_value(field, value))
     book.touch(ws, r)
     return r
 
@@ -710,7 +735,7 @@ def wiki_fill(book_path, sheet, ids, limit=None, log=print, stop_event=None, cfg
 
 # ── recovery journal: unsaved edits survive a closed window, a crash or a power cut ──
 
-JOURNALED = ("set_values", "apply", "set_image", "add_column", "add_row", "undo", "restore", "delete_rows",
+JOURNALED = ("set_values", "set_many", "apply", "set_image", "add_column", "add_row", "undo", "restore", "delete_rows",
              "restore_deleted", "purge_deleted", "renumber")
 
 
@@ -974,7 +999,7 @@ class Engine:
                     vals[pcol] = src.get(pcol) if not blank(src.get(pcol)) else src.get(idc)
                 note = f"variant of #{vals.get(pcol, copy_from)}"
         for k, v in (values or {}).items():
-            vals[k] = cell_value(k, v)
+            vals[k] = arena_value(sheet, k, cell_value(k, v))
         if blank(vals.get(idc)):
             vals.pop(idc, None)  # next free id
         r, rid, _ = self.book.write(ws, vals, id_col=idc, id_prefix=prefix)
@@ -1203,8 +1228,9 @@ class Engine:
             entries.append({"action": "renumber", "sheet": sheet, "rowId": new, "field": idc,
                             "oldValue": old, "newValue": new})
         refs, dangling = {}, {}
-        pcol = next((c for c in PARENT_COL.get(idc, ()) if c in hdr), None)
-        if pcol:
+        own_links = [c for c in PARENT_COL.get(idc, ()) if c in hdr][:1] + [
+            c for c in ARENA.SPLIT_IDS if c in hdr and c in ARENA.fields(json_name(sheet))]
+        for pcol in own_links:
             for r, x in self.book.rows(ws):
                 raw = x.get(pcol)
                 o = numeric_id(raw)
@@ -1433,6 +1459,9 @@ class Engine:
             sheets.append({"name": name, "rows": len(rows),
                            "rowsWithMissing": sum(1 for m in idx["missing"].values() if m),
                            "hasImages": bool(sheet_info(name)[1]),
+                           # rows without everything the Bey Arena wants (None: the arena doesn't use this tab)
+                           "arenaMissing": (sum(1 for x in rows if arena_missing(name, x))
+                                            if ARENA.fields(json_name(name)) else None),
                            # a part tab belongs to one generation; Products/Accessories/TCG hold several
                            "generation": part[0] if part else None,
                            "generations": [part[0]] if part else gens,
@@ -1466,10 +1495,12 @@ class Engine:
 
     # ---- analysis (cached per sheet, rows refreshed one by one after edits) -----
     def _index(self, sheet, include_optional=False):
+        """include_optional: False, True (optional columns count too) or "arena" (only what the Bey Arena needs)."""
         c = self._cache.get(sheet)
         if c is None or c["opt"] != include_optional:
             ws = self.book.wb[sheet]
-            exp = expected_fields(self.book, sheet, include_optional)
+            exp = ([f for f in ARENA.essential(json_name(sheet)) if f in self.book.headers(ws)]
+                   if include_optional == "arena" else expected_fields(self.book, sheet, include_optional))
             img = self._counted_image(sheet, include_optional)
             full, _ = image_rows(self.book, sheet)
             rows, missing = {}, {}
@@ -1498,6 +1529,8 @@ class Engine:
     @staticmethod
     def _counted_image(sheet, include_optional):
         """The picture column that counts as missing when empty (none for tabs whose pictures are extras)."""
+        if include_optional == "arena":
+            return None
         img = sheet_info(sheet)[1]
         return img if img and (include_optional or not images_optional(sheet)) else None
 
@@ -1555,7 +1588,6 @@ class Engine:
         r = find_row(self.book, sheet, row_id)
         if r is None:
             raise ValueError(f"No row {row_id} in {sheet}")
-        self._index(sheet)
         x = dict(self.book.rows(self.book.wb[sheet])).get(r, {})
         idc = sheet_info(sheet)[0]
         pid = next((x.get(cn) for cn in PARENT_COL.get(idc, ()) if not blank(x.get(cn))), None)
@@ -1564,12 +1596,59 @@ class Engine:
                 "fields": expected_fields(self.book, sheet, True),
                 "customFields": sorted(custom_columns(self.book, sheet)),
                 "values": {k: (v if isinstance(v, (int, float, str, bool)) or v is None else str(v)) for k, v in x.items()},
-                "missing": self._cache[sheet]["missing"].get(r, []),
+                "missing": row_missing(self.book, sheet, r, x),
+                "arenaMissing": arena_missing(sheet, x),
+                "arenaPick": ARENA.arena_pick(json_name(sheet), x.get("name")),
+                "linkNames": self._link_names(sheet, x),
                 "image": base64.b64encode(data).decode() if data else None,
                 # more pictures of this row (Bladers' full-body picture): [{field, image}]
                 "extraImages": [{"field": full, "image": (lambda b: base64.b64encode(b).decode() if b else None)(
                     current_image(self.book, sheet, r, full) if with_image else None)}
                     for full, _ in S.image_pairs(sheet)[1:]]}
+
+    def _link_names(self, sheet, x):
+        """Names of the rows of this tab that x points at (parent, split halves) -> {column: name}."""
+        idc = sheet_info(sheet)[0]
+        cols = [c for c in (*PARENT_COL.get(idc, ()), *ARENA.SPLIT_IDS) if not blank(x.get(c))]
+        if not cols:
+            return {}
+        names = {str(y.get(idc)): y.get("name") or y.get("productName") or y.get("setName") or ""
+                 for _, y in self.book.rows(self.book.wb[sheet])}
+        return {c: names[str(x[c])] for c in cols if str(x[c]) in names}
+
+    def field_info(self, sheet):
+        """How each column of a tab is edited: {column: {"kind", "choices", "hint", "group", ...}}."""
+        js, lists, out = json_name(sheet), S.lists(), {}
+        arena = ARENA.fields(js)
+        required = set(S.app_required(js or ""))
+        for c in self.book.headers(self.book.wb[sheet]):
+            if c in arena:
+                info = dict(arena[c], group="arena")
+            elif c in S.FLAG_COLUMNS or S.DROPDOWNS.get(c) == "yesNo":
+                info = {"kind": "flag", "group": "flags"}
+            elif c in S.SIX_STATS:
+                info = {"kind": "stat", "group": "stats"}
+            elif c in S.DROPDOWNS:
+                info = {"kind": "choice", "choices": [str(v) for v in lists[S.DROPDOWNS[c]]], "group": "details"}
+            elif c in ("description", "effectText", "loreText"):
+                info = {"kind": "long", "group": "details"}
+            else:
+                info = {"kind": "text", "group": "links" if c in PARENT_LINKS else "details"}
+            out[c] = dict(info, required=c in required)
+        return {"sheet": sheet, "json": js, "fields": out}
+
+    def arena_info(self):
+        """Every arena column and ability, and how far each tab of this workbook is."""
+        info = ARENA.describe()
+        info["coverage"] = []
+        for name in data_sheets(self.book) if self.book else []:
+            js = json_name(name)
+            if not ARENA.fields(js):
+                continue
+            rows = [x for _, x in self.book.rows(self.book.wb[name]) if not is_deleted(x)]
+            info["coverage"].append({"sheet": name, "rows": len(rows), "filled": ARENA.coverage(js, rows),
+                                     "complete": sum(1 for x in rows if not arena_missing(name, x))})
+        return info
 
     # ---- edits (in memory, undoable) ------------------------------------------
     def _push(self, label, changes):
@@ -1588,7 +1667,7 @@ class Engine:
         for f, v in values.items():
             if f not in hdr:
                 continue
-            new = cell_value(f, v)
+            new = arena_value(sheet, f, cell_value(f, v))
             cell = ws.cell(r, hdr[f])
             if str(cell.value if cell.value is not None else "") != str(new if new is not None else ""):
                 changes.append(("cell", sheet, r, hdr[f], cell.value))
@@ -1603,9 +1682,42 @@ class Engine:
             self._refresh_row(sheet, r)
         return {"changed": len([c for c in changes if c[0] == "cell" and c[3] != hdr.get("updated_at")])}
 
-    def proposals(self, sheet, parent=True, siblings=True, derive=True):
+    @_journaled
+    def set_many(self, sheet, ids, values, only_empty=False):
+        """The same values on several rows, as one undo step. only_empty: cells that hold something stay.
+        -> {"changed": cells, "rows": rows}. Nothing is written when a value isn't allowed."""
+        ws = self.book.wb[sheet]
+        hdr = self.book.headers(ws)
+        new = {f: arena_value(sheet, f, cell_value(f, v)) for f, v in values.items()
+               if f in hdr and f != sheet_info(sheet)[0]}
+        changes, entries, rows = [], [], set()
+        for rid in ids:
+            r = find_row(self.book, sheet, rid)
+            if r is None:
+                continue
+            for f, v in new.items():
+                cell = ws.cell(r, hdr[f])
+                if (only_empty and not blank(cell.value)) or str(cell.value if cell.value is not None else "") == \
+                        str(v if v is not None else ""):
+                    continue
+                changes.append(("cell", sheet, r, hdr[f], cell.value))
+                entries.append({"action": "set", "sheet": sheet, "rowId": rid, "field": f, "oldValue": cell.value,
+                                "newValue": v, "note": f"set on {len(ids)} rows"})
+                cell.value = v
+                rows.add(r)
+        cells = len(changes)
+        for r in rows:
+            if hdr.get("updated_at"):
+                changes.append(("cell", sheet, r, hdr["updated_at"], ws.cell(r, hdr["updated_at"]).value))
+            self.book.touch(ws, r)
+            self._refresh_row(sheet, r)
+        if changes:
+            self._logged(f"set {', '.join(new)} on {len(rows)} rows of {sheet}", changes, entries)
+        return {"changed": cells, "rows": len(rows)}
+
+    def proposals(self, sheet, parent=True, siblings=True, derive=True, arena=False):
         return [{"row": r, "id": rid, "field": f, "value": v, "source": src}
-                for r, rid, f, v, src in propose_fills(self.book, sheet, parent, siblings, derive)]
+                for r, rid, f, v, src in propose_fills(self.book, sheet, parent, siblings, derive, arena)]
 
     @_journaled
     def apply(self, sheet, items):
@@ -1729,6 +1841,11 @@ class Engine:
         return {"pages": n}
 
 
+def _scope(a):
+    """What counts as missing in a request: ordinary columns, optional ones too, or only the arena's."""
+    return "arena" if a.get("scope") == "arena" else bool(a.get("includeOptional", False))
+
+
 def serve(stdin=None, stdout=None):
     """JSON lines over stdin/stdout - the bridge the Flutter app uses.
     Request: {"id": 1, "cmd": "rows", "args": {...}}   Response: {"id": 1, "ok": true, "result": ...}
@@ -1755,14 +1872,17 @@ def serve(stdin=None, stdout=None):
         "ping": lambda a: {"pong": True, "version": 2},
         "open": lambda a: eng.open(a["path"]),
         "summary": lambda a: eng.summary(),
-        "analyze": lambda a: eng.analyze(a["sheet"], a.get("includeOptional", False)),
+        "analyze": lambda a: eng.analyze(a["sheet"], _scope(a)),
+        "fieldInfo": lambda a: eng.field_info(a["sheet"]),
+        "arena": lambda a: eng.arena_info(),
         "rows": lambda a: eng.rows(a["sheet"], a.get("field"), a.get("query", ""), a.get("sort", "sheet"),
-                                   a.get("includeOptional", False), a.get("offset", 0), a.get("limit"),
+                                   _scope(a), a.get("offset", 0), a.get("limit"),
                                    a.get("generation")),
         "row": lambda a: eng.row(a["sheet"], a["id"]),
         "set": lambda a: eng.set_values(a["sheet"], a["id"], a["values"]),
+        "setMany": lambda a: eng.set_many(a["sheet"], a["ids"], a["values"], a.get("onlyEmpty", False)),
         "proposals": lambda a: eng.proposals(a["sheet"], a.get("parent", True), a.get("siblings", True),
-                                             a.get("derive", True)),
+                                             a.get("derive", True), a.get("arena", False)),
         "apply": lambda a: eng.apply(a["sheet"], a["items"]),
         "image": lambda a: eng.set_image(a["sheet"], a["id"], base64.b64decode(a["base64"]) if a.get("base64")
                                          else fetch_url(a["url"]) if a.get("url") else open(a["path"], "rb").read(),
@@ -1867,9 +1987,12 @@ def run_cli(argv):
         if name == "report":
             p.add_argument("--csv")
             p.add_argument("--all-columns", action="store_true", help="also count optional columns")
+            p.add_argument("--arena", action="store_true", help="only what the Bey Arena needs, per tab")
         if name == "fill":
             for f in ("parent", "siblings", "derive"):
                 p.add_argument(f"--{f}", action="store_true")
+            p.add_argument("--arena", action="store_true",
+                           help="also fill blank Bey Arena columns with the arena's usual values")
             p.add_argument("--dry-run", action="store_true")
         if name in ("set", "image"):
             p.add_argument("--id", required=True)
@@ -2035,12 +2158,21 @@ def run_cli(argv):
         if sh not in book.wb.sheetnames or not sheet_info(sh):
             sys.exit(f"'{sh}' isn't a data tab of {a.workbook}. Tabs: {', '.join(data_sheets(book))}")
 
-    if a.cmd == "report":
+    if a.cmd == "report" and a.arena:
+        for sh in sheets:
+            rows = [x for _, x in book.rows(book.wb[sh]) if not is_deleted(x)]
+            if rows and ARENA.fields(json_name(sh)):
+                done = sum(1 for x in rows if not arena_missing(sh, x))
+                print(f"\n{sh}: {done} of {len(rows)} parts have everything the arena needs")
+                for c, n in ARENA.coverage(json_name(sh), rows).items():
+                    print(f"  {c:18s} {n:5d} filled, {len(rows) - n:5d} to go")
+    elif a.cmd == "report":
         report(book, sheets, a.all_columns, a.csv)
     elif a.cmd == "fill":
         use = {k: getattr(a, k) for k in ("parent", "siblings", "derive")}
-        if not any(use.values()):
+        if not any(use.values()) and not a.arena:
             use = dict.fromkeys(use, True)
+        use["arena"] = a.arena
         total = 0
         for sh in sheets:
             fills = propose_fills(book, sh, **use)

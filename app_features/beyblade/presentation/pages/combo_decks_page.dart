@@ -4,13 +4,15 @@ import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:clasher_st/core/widgets/app_dialog_widget.dart';
 import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
+import 'package:clasher_st/features/beyblade/presentation/deck_export/deck_export_config.dart';
+import 'package:clasher_st/features/beyblade/presentation/deck_export/deck_export_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/combo_decks_paged_cubit/combo_decks_paged_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/bey_builder_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/combo_picker_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/paged_list_view.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/resolved_bey_thumb.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/resolved_minified_bey_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// The account's decks and combos, a page at a time, each tab searchable.
@@ -511,6 +513,13 @@ class _DeckCard extends StatelessWidget {
                       TrTokens.changeCombosTxt.tr,
                       false
                     ),
+                    if (entry.combos.isNotEmpty)
+                      (
+                        'image',
+                        Icons.image_outlined,
+                        DeckExportText.export,
+                        false
+                      ),
                     (
                       'delete',
                       Icons.delete_outline,
@@ -524,6 +533,11 @@ class _DeckCard extends StatelessWidget {
                         onRename();
                       case 'combos':
                         onChangeCombos();
+                      case 'image':
+                        openDeckExport(context,
+                            title: deck.name,
+                            beys: [for (final c in entry.combos) c.loadout],
+                            names: [for (final c in entry.combos) c.name]);
                       default:
                         onDelete();
                     }

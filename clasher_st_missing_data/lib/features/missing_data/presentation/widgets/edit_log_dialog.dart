@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/structure.dart';
 import '../../domain/usecases/structure_usecases.dart';
 import '../cubits/edit_log/edit_log_cubit.dart';
@@ -36,19 +37,19 @@ class _EditLogDialog extends StatelessWidget {
     final cubit = context.read<EditLogCubit>();
     return AlertDialog(
       title: const Text('Change log'),
-      content: SizedBox(
+      content: DialogBody(
         width: 860,
         height: 540,
         child: BlocBuilder<EditLogCubit, EditLogState>(
           builder: (context, s) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
+            Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: TextField(
                   decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search tab, id, field, value'),
                   onChanged: cubit.search,
                 ),
               ),
-              const SizedBox(width: 12),
               if (cubit.sheet != null)
                 FilterChip(
                   label: Text('Only ${cubit.sheet}'),
@@ -106,10 +107,9 @@ class _EntryTile extends StatelessWidget {
       title: Text('${e.sheet}${e.rowId != null ? '  #${e.rowId}' : ''}  -  $what',
           maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-          [e.action, e.source, if (e.note != null) e.note!].join('  ·  '),
+          [formatWhen(e.at), e.action, e.source, if (e.note != null) e.note!].join('  ·  '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis),
-      trailing: Text(formatWhen(e.at), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
       onTap: e.rowId == null || e.rowId!.contains(',') ? null : () => Navigator.pop(context, e),
     );
   }

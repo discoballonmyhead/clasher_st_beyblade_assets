@@ -1,0 +1,15 @@
+{
+  "id": "hex_citadel",
+  "name": "Hex Citadel",
+  "diameterMm": 430,
+  "concavity": 1.0,
+  "barrierRestitution": 0.8,
+  "description": "Three bumpers guard a deep dish.",
+  "floor": {
+    "slant": 0.5,
+    "dish": {
+      "radius": 0.26,
+      "depth": 3
+    }
+  }
+}

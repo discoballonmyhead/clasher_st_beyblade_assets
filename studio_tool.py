@@ -32,6 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import beyblade_arena as ARENA  # noqa: E402
 import beyblade_schema as S  # noqa: E402
 
 WORKSPACE_FILE = HERE / "studio_workspace.json"
@@ -190,7 +191,7 @@ OPTIONAL_DEFAULT = {"parentPartId", "variantLabel", "updated_at", "deleted", "in
                     "twoStat", "parentProductId", "parentCardId", "parentSetId", "linkedPartType",
                     "linkedPartDataID", "illustrator", "legality", "description", "subType", "simpleRatchet",
                     "requiresSimpleRatchet", S.MODEL_3D, S.BLADER_IDS, S.CREDITS,
-                    *[c for c in S.STOCK_COMBO_PART_COLUMNS if c != "bitDataID"]}
+                    *[c for c in S.STOCK_COMBO_PART_COLUMNS if c != "bitDataID"], *ARENA.ALL_COLUMNS}
 
 
 def set_profile(sheet, columns):

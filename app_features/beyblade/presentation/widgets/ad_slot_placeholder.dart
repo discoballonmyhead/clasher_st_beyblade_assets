@@ -17,7 +17,7 @@ import 'package:clasher_st/core/constants/trc_constant_tokens.dart';
 import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:clasher_st/core/widgets/app_dialog_widget.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/developer_homage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class AdSlotPlaceholder extends StatefulWidget {

@@ -1,4 +1,5 @@
 import '../../../../core/error/failure.dart';
+import '../entities/field_info.dart';
 import '../entities/row.dart';
 import '../entities/sheet_analysis.dart';
 import '../repositories/missing_data_repository.dart';
@@ -6,8 +7,8 @@ import '../repositories/missing_data_repository.dart';
 class AnalyzeSheet {
   const AnalyzeSheet(this._repo);
   final MissingDataRepository _repo;
-  Future<Result<SheetAnalysis>> call(String sheet, {bool includeOptional = false}) =>
-      _repo.analyze(sheet, includeOptional: includeOptional);
+  Future<Result<SheetAnalysis>> call(String sheet, {GapScope scope = GapScope.usual}) =>
+      _repo.analyze(sheet, scope: scope);
 }
 
 class ListRows {
@@ -17,8 +18,22 @@ class ListRows {
           {String? field,
           String query = '',
           RowSort sort = RowSort.sheet,
-          bool includeOptional = false,
+          GapScope scope = GapScope.usual,
           String? generation}) =>
       _repo.rows(sheet,
-          field: field, query: query, sort: sort, includeOptional: includeOptional, generation: generation);
+          field: field, query: query, sort: sort, scope: scope, generation: generation);
+}
+
+/// How each column of a tab is edited (dropdowns, sliders, units, sections).
+class GetFieldInfo {
+  const GetFieldInfo(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<Map<String, FieldInfo>>> call(String sheet) => _repo.fieldInfo(sheet);
+}
+
+/// The abilities a part can have in the Bey Arena.
+class GetArenaInfo {
+  const GetArenaInfo(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<ArenaInfo>> call() => _repo.arenaInfo();
 }

@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../domain/entities/field_info.dart';
 import '../../../domain/entities/row.dart';
 import '../../../domain/entities/sheet_analysis.dart';
 
@@ -12,7 +13,7 @@ class SheetState extends Equatable {
     this.field,
     this.query = '',
     this.sort = RowSort.sheet,
-    this.includeOptional = false,
+    this.scope = GapScope.usual,
     this.loading = false,
     this.selected = const {},
     this.focusedId,
@@ -29,7 +30,9 @@ class SheetState extends Equatable {
   final String? field;
   final String query;
   final RowSort sort;
-  final bool includeOptional;
+
+  /// Which columns count as missing.
+  final GapScope scope;
   final bool loading;
 
   /// Row ids ticked for bulk actions (fill from wiki).
@@ -50,7 +53,7 @@ class SheetState extends Equatable {
     String? Function()? field,
     String? query,
     RowSort? sort,
-    bool? includeOptional,
+    GapScope? scope,
     bool? loading,
     Set<String>? selected,
     String? Function()? focusedId,
@@ -65,7 +68,7 @@ class SheetState extends Equatable {
         field: field != null ? field() : this.field,
         query: query ?? this.query,
         sort: sort ?? this.sort,
-        includeOptional: includeOptional ?? this.includeOptional,
+        scope: scope ?? this.scope,
         loading: loading ?? this.loading,
         selected: selected ?? this.selected,
         focusedId: focusedId != null ? focusedId() : this.focusedId,
@@ -75,5 +78,5 @@ class SheetState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [sheet, analysis, rows, total, field, query, sort, includeOptional, loading, selected, focusedId, error, generation];
+      [sheet, analysis, rows, total, field, query, sort, scope, loading, selected, focusedId, error, generation];
 }

@@ -102,6 +102,29 @@ class AppSettings {
   String get rowSort => _prefs.getString(_sort) ?? 'sheet';
   set rowSort(String v) => _prefs.setString(_sort, v);
 
+  // ── how the user arranged the window ──
+
+  /// Panel widths (and the log's height) the user dragged, per layout.
+  Map<String, double> panelSizes(String layout) {
+    final out = <String, double>{};
+    for (final e in _prefs.getStringList('panels.$layout') ?? const <String>[]) {
+      final i = e.lastIndexOf('=');
+      final v = i < 0 ? null : double.tryParse(e.substring(i + 1));
+      if (v != null && v.isFinite && v > 0) out[e.substring(0, i)] = v;
+    }
+    return out;
+  }
+
+  Future<void> setPanelSizes(String layout, Map<String, double> sizes) => sizes.isEmpty
+      ? _prefs.remove('panels.$layout')
+      : _prefs.setStringList('panels.$layout', [
+          for (final e in sizes.entries) '${e.key}=${e.value.toStringAsFixed(1)}',
+        ]);
+
+  /// Things that are open or closed (the log, a section of the row editor, a panel).
+  bool isOpen(String what, {bool fallback = true}) => _prefs.getBool('open.$what') ?? fallback;
+  Future<void> setOpen(String what, bool open) => _prefs.setBool('open.$what', open);
+
   static String _guessToolsDir() {
     var dir = Directory.current;
     for (var i = 0; i < 4; i++) {
