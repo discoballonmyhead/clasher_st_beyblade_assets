@@ -16,7 +16,7 @@ import 'package:clasher_st/features/contributions/domain/usecases.dart';
 import 'package:clasher_st/features/contributions/presentation/cubit/missing_cubits.dart';
 import 'package:clasher_st/features/contributions/presentation/pages/fill_missing_page.dart';
 import 'package:clasher_st/features/contributions/presentation/pages/missing_list_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

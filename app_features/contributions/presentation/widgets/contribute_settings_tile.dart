@@ -1,5 +1,5 @@
 import 'package:clasher_st/features/contributions/contributions_routes.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 /// The Settings entry: put it in the settings list (e.g. under "About" / "Community").

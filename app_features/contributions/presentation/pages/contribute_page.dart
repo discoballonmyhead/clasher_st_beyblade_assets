@@ -1,6 +1,6 @@
 import 'package:clasher_st/features/contributions/domain/entities.dart';
 import 'package:clasher_st/features/contributions/presentation/cubit/contribute_cubit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Settings -> Send pictures. Built with plain Material widgets so it works in any theme; swap in the app's
