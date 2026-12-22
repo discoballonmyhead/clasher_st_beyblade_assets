@@ -62,7 +62,13 @@ context.push(BeyArenaRoutes.hub);
 Assets in the host's `pubspec.yaml`:
 ```yaml
     - assets/bey_arena/stadiums/standard/
+    - assets/bey_arena/stadiums/twin_oval/
+    - assets/bey_arena/stadiums/tri_breaker/
+    - assets/bey_arena/stadiums/hex_citadel/
+    - assets/bey_arena/stadiums/tilt_deck/
+    - assets/bey_arena/stadiums/obstacles/
     - assets/bey_arena/config/
+    - assets/bey_arena/effects/
     - assets/bey_arena/fallback/
 ```
 
@@ -71,7 +77,7 @@ Assets in the host's `pubspec.yaml`:
 | --- | --- | --- |
 | `environment` | `ArenaEnvironment` | `.current` |
 | `config` | `ArenaConfig?` | the environment's config |
-| `stadiumIds` | `List<String>` | `['standard']` |
+| `stadiumIds` | `List<String>` | `BeyArenaSetup.defaultStadiums` (six) |
 | `partsSource` | `ArenaPartsSource Function(GetIt)?` | the catalog if `BeybladeDataRepo` is registered, else an empty `StaticPartsSource` |
 | `profileStore` | `ArenaProfileStore Function(GetIt)?` | `MemoryProfileStore` |
 | `imageResolver` | `ArenaImageResolver` | `defaultArenaImageResolver` |
@@ -146,7 +152,7 @@ Keep the readers tolerant: a missing or broken file falls back to defaults and m
 | Skill nodes | `skill_trees.json` (costs in `sp`, skill points) |
 | Stages, hordes, bosses, rivals | `stages.json` (README §5c). Engine: `StageRun` / `MatchRunner`; don't add stage logic to `ArenaMatch` |
 | Exchange rates, skill points per level, blade and bit prices | `progression.json` `exchange`, `skillPoints`, `shop` |
-| New stadium | `assets/bey_arena/stadiums/<id>/` (5 SVGs, optional `barriers.svg` / `obstructions.svg`, `stadium.json`), listed in `pubspec.yaml`, plus `stadiumIds` |
+| New stadium | `assets/bey_arena/stadiums/<id>/` (layers and rules: `STADIUMS.md`), listed in `pubspec.yaml`, plus `stadiumIds` |
 | Moving obstruction | A shape in `obstructions.svg` with an `id`, and its `rotate` / `slide` / `restitution` / `damage` in `stadium.json` `obstructions` |
 | Buff or debuff aura | An `aura` keyword (`target`, `radius`, `mult` / `add`) on a part (`part_mechanics.json`) or a skill node |
 | Spawn, hit or burst effect | A sprite sheet in `assets/bey_arena/effects/` and its entry in `effects.json` (README §5b) |

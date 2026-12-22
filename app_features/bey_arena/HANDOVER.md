@@ -44,8 +44,8 @@ About 9,700 lines of Dart in 58 files. Start with `bey_arena.dart`, which lists 
 
 Outside the folder:
 - `assets/bey_arena/` holds:
-  - `config/`: `progression.json`, `skill_trees.json`, `part_mechanics.json`;
-  - `stadiums/standard/`: 5 SVGs and `stadium.json`;
+  - `config/`: `progression.json`, `skill_trees.json`, `part_mechanics.json`, `abilities.json`, `stages.json`;
+  - `stadiums/<id>/`: six stadiums, SVG layers and `stadium.json` each (`STADIUMS.md`);
   - `fallback/`: 5 archetype webp images.
 - `tool/` holds offline command-line checks (section 9).
 
@@ -89,7 +89,7 @@ Screens only read `ArenaProgress`. A battle reports back through `recordBattle`,
 - **Auras:** the `aura` keyword buffs or debuffs a stat of self, allies or enemies within a radius (`modifyOther` hook).
 - **Bullet Griffon:** blades with catalog halves split into the real halves (top = attacker, bottom keeps the bit and its type).
 - **Boss scale:** `BeyBuild.scale` = size only.
-- **Stadiums** are 5 SVG layers sharing one viewBox: platform, rail, pockets, xtreme and decorations, plus optional `barriers.svg` (still) and `obstructions.svg` (moving by `stadium.json` rules). Walls and barriers sit in a `SegmentGrid`; obstructions are tested in their rest frame; more than 16 beys switch to a grid broadphase.
+- **Stadiums** are SVG layers: a slanted platform with a dish, a rail on it, attached pockets, a boundary (`barriers.svg`), and optional moving obstructions. Rules: `STADIUMS.md`. Abilities: `ABILITIES.md`. Walls and barriers sit in a `SegmentGrid`; obstructions are tested in their rest frame; more than 16 beys switch to a grid broadphase.
   - A pocket whose id or class contains `xtreme` is an Xtreme pocket.
   - `stadium.json` holds the diameter (420 mm by default), the concavity and the spawn points.
   - Export flattened shapes, because group transforms aren't read.
@@ -150,9 +150,9 @@ See `AGENTS.md` section 2 for the full contract. In short:
 BeybladeDependencies.init();      // main app: the catalog first
 BeyArenaDependencies.init();      // catalog parts, in-memory store until live/ exists
 routes: [...BeyArenaRoutes.routes]
-context.push(BeyArenaRoutes.hub); // the main app's entry is commented out in beyblade_home.dart (~line 252)
+context.push(BeyArenaRoutes.hub); // the Beyblade menu's "Game"; "Simulator" next to it (manage_hub.dart)
 ```
-- **pubspec assets:** `assets/bey_arena/stadiums/standard/`, `assets/bey_arena/config/`, `assets/bey_arena/fallback/`.
+- **pubspec assets:** each folder in `assets/bey_arena/stadiums/`, plus `config/`, `effects/` and `fallback/` (full list in `HOST_SETUP.md`).
 - **Packages:** `get_it`, `go_router`, `material_ui`; the test app also needs `hive_ce` and `hive_ce_flutter`; the catalog entities need `equatable`.
 - **Translation:** subclass `ArenaText` and set `ArenaText.current`.
 

@@ -6,17 +6,21 @@ App features kept here so the data tools and the clasher_st app stay in step. Th
 * `beyblade/`: the app's beyblade feature (your updated version: deck / combo editing, part lists, inspect sheets).
   It reads 3D models, stock combos, bladers, credits, descriptions and the six stats, and shows stats as an
   animated radar; see *Stats* below.
+* `bey_arena/`: the Bey Arena, opened from the Beyblade menu as **Game** and **Simulator**. Its data: `assets/bey_arena/`.
+  Set-up: `bey_arena/HOST_SETUP.md`; stadiums: `STADIUMS.md`; abilities: `ABILITIES.md`.
+* `bey_testing/`: the testing feature, as you sent it (unchanged).
 * `beyblade_tcg/`: the card game catalog, as you sent it (unchanged).
 * `contributions/`: new. **Settings → Help complete the catalog**: people see what the catalog is missing, fill in
   what they know or send pictures, with their username and an optional credit. See *Contributions* below.
 
 ```bash
-cp -r app_features/beyblade app_features/beyblade_tcg app_features/contributions <app>/lib/features/
+cp -r app_features/beyblade app_features/beyblade_tcg app_features/contributions app_features/bey_arena app_features/bey_testing <app>/lib/features/
+cp -r app_features/assets/. <app>/assets/      # the arena's stadiums, settings and pictures
 cp -r app_features/test/. <app>/test/        # optional: the tests and their fixtures
 ```
 
 The beyblade feature needs nothing new outside `lib/features/beyblade` (the stat widgets use the app's existing
-Holo widgets and theme). `AppConstants.trackedBeyBladeData`, the app's
+Holo widgets and theme), except that its menu now opens `bey_arena`. `AppConstants.trackedBeyBladeData`, the app's
 Hive setup and the pubspec stay as they are. Contributions needs three small additions (below).
 
 ## What this version adds (all optional data)

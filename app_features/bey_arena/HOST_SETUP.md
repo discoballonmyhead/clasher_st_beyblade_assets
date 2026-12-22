@@ -11,10 +11,16 @@ tool/arena_*.dart          engine self-test, CLI match, balance report (optional
 In `pubspec.yaml`, under `flutter: assets:`, add:
 ```yaml
     - assets/bey_arena/stadiums/standard/
+    - assets/bey_arena/stadiums/twin_oval/
+    - assets/bey_arena/stadiums/tri_breaker/
+    - assets/bey_arena/stadiums/hex_citadel/
+    - assets/bey_arena/stadiums/tilt_deck/
+    - assets/bey_arena/stadiums/obstacles/
     - assets/bey_arena/config/
+    - assets/bey_arena/effects/
     - assets/bey_arena/fallback/
 ```
-Add one line per new stadium folder. Packages used: `get_it`, `go_router`, `material_ui`; the main app already has them. The test app also uses `hive_ce` (only in `test_env/hive_arena_key_value.dart`).
+Add one line per new stadium folder (see [STADIUMS.md](STADIUMS.md)). A stadium whose folder isn't listed can't load. Packages used: `get_it`, `go_router`, `material_ui`; the main app already has them. The test app also uses `hive_ce` (only in `test_env/hive_arena_key_value.dart`).
 
 ## 2. Material library
 `ui/arena_ui.dart` exports `package:material_ui/material_ui.dart`. A project still on the framework's built-in Material changes that one line to `package:flutter/material.dart`.
@@ -54,7 +60,7 @@ Using `shared_preferences` instead of Hive: implement the three methods of `Aren
 |---|---|
 | `environment` | `ArenaEnvironment.current` (or `.test`) |
 | `config` | the environment's `ArenaConfig`, e.g. one built from your app constants |
-| `stadiumIds` | `['standard']`, the folders under `assets/bey_arena/stadiums/` |
+| `stadiumIds` | `defaultStadiums` (all six), the folders under `assets/bey_arena/stadiums/` |
 | `partsSource` | the catalog (`BeybladeDataRepo`) when registered |
 | `profileStore` | in-memory (lost on restart). Test app: `LocalArenaStore`; main app: the Supabase store from `live/` (later) |
 | `playerId` | `'local'`; the main app passes the signed-in user id |
@@ -82,7 +88,11 @@ routes: [
   ...
 ]
 ```
-Open it from anywhere with `context.push(BeyArenaRoutes.hub)`.
+**Beyblade menu:** `beyblade/presentation/widgets/manage_hub.dart` has a "Bey Arena" group with two entries: **Game**
+(`BeyArenaRoutes.hub`) and **Simulator** (`BeyArenaRoutes.simulator`). Their pictures are
+`assets/images/beyblade_home/arena.webp` and `arena_simulator.webp`; until you add them the icons show.
+
+Open them from anywhere else with `context.push(BeyArenaRoutes.hub)` or `.simulator`.
 
 The battle route needs a `BattleSetup` as `extra`. The hub builds one. To start a battle from elsewhere:
 ```dart

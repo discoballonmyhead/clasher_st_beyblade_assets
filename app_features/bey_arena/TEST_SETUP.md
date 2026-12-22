@@ -116,7 +116,7 @@ Copy the whole `assets/bey_arena/` folder (the v3.1 zip has the latest complete 
 | Folder | Files | Used for |
 | --- | --- | --- |
 | `config/` | `progression.json`, `skill_trees.json`, `part_mechanics.json`, `stages.json` (v4.3) | rewards, prices, curves, skill trees, part keywords, stages |
-| `stadiums/standard/` | `platform.svg`, `rail.svg`, `pockets.svg`, `xtreme.svg`, `decorations.svg`, `stadium.json` | the stadium |
+| `stadiums/standard/` | `platform.svg`, `rail.svg`, `pockets.svg`, `xtreme.svg`, `decorations.svg`, `stadium.json` | the classic stadium; `twin_oval`, `tri_breaker`, `hex_citadel` and `tilt_deck` have the same files (`STADIUMS.md`) |
 | `fallback/` | `attack.webp`, `defense.webp`, `stamina.webp`, `balance.webp`, `unknown.webp` | bey pictures when a part has none |
 | `effects/` (v4.2) | `effects.json` and the sample sheets `spark.png`, `dust.png`, `burst_flash.png` | spawn, hit and burst effects (replace with your own art) |
 | `stadiums/obstacles/` (v4.1) | the standard layers plus `barriers.svg`, `obstructions.svg`, `stadium.json` | the demo stadium with 2 barriers and a rotating sweeper; the test `main.dart` lists it |
@@ -138,6 +138,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/bey_arena/stadiums/standard/
+    - assets/bey_arena/stadiums/twin_oval/
+    - assets/bey_arena/stadiums/tri_breaker/
+    - assets/bey_arena/stadiums/hex_citadel/
+    - assets/bey_arena/stadiums/tilt_deck/
     - assets/bey_arena/config/
     - assets/bey_arena/fallback/
     - assets/bey_arena/stadiums/obstacles/

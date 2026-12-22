@@ -123,28 +123,20 @@ KeywordRegistry.instance.register('my_keyword', MyKeyword.new);
 
 **Statuses** are a registry too: `stunned`, `slowed`, `hasted`, `silenced`, `regen`, `shielded`. Each has a duration, stacking rule and cap.
 
+**Abilities** (harden, magnet, ghost, trails and more) are keywords too, listed in **[ABILITIES.md](ABILITIES.md)** with
+their numbers. The catalog's `abilities` column gives them to a part.
+
 **Where keywords come from:**
-- `assets/bey_arena/config/part_mechanics.json` (part id `<kind>:<dataId>`, e.g. `bit:12`, or name → keyword specs), for now. When the catalog data carries mechanics keywords, the adapter will read them from there and this file only keeps local overrides;
+- the catalog's `abilities` column (it wins), else `assets/bey_arena/config/part_mechanics.json` (part id `<kind>:<dataId>`, e.g. `bit:12`, or a name → keyword specs);
 - the catalog's dynamic and dual-mode stats, added automatically;
 - level, mastery and skill-tree nodes.
 
 ## 4. Stadium (SVG layers, no code per stadium)
 
-**One folder per stadium**, holding up to 7 SVGs in the same `viewBox`:
-
-| file | shape | used for |
-|---|---|---|
-| `platform.svg` | polygon / path | The floor, the walls along its edge, and the bowl's centre |
-| `rail.svg` | polygon ring / polygon | Drawn; gives the rail direction for Xtreme dashes |
-| `pockets.svg` | polygons | Exits. `id` or `class` containing `xtreme` makes an Xtreme pocket; anything else is Over |
-| `xtreme.svg` | polygons | The Xtreme line zone, where beys grab and dash |
-| `decorations.svg` | anything | Drawn only |
-| `barriers.svg` (optional) | polygons | Still shapes inside the platform that beys bounce off |
-| `obstructions.svg` (optional) | polygons | Shapes that move (or stay still) by `stadium.json` rules |
+A slanted platform of any shape with a concave dish in the middle, a rail lying on it, pockets attached to its edge and
+a boundary around it. Six are included. **Layers, rules, `stadium.json` and how to add one: [STADIUMS.md](STADIUMS.md).**
 
 **Supported SVG shapes:** `polygon`, `polyline`, `rect`, `circle`, `ellipse`, and `path` (`M L H V C Q Z`, with curves flattened). Transforms on groups aren't supported, so export flattened shapes.
-
-**Other `stadium.json` settings:** `diameterMm` (default 420), `concavity`, spawn points (optional) and the dash direction.
 
 **Obstructions** are matched by their SVG `id` (or a `class` word) in `stadium.json`:
 ```json
@@ -236,8 +228,8 @@ Roguelike runs from `assets/bey_arena/config/stages.json`, played on the battle 
 ## 5d. v5: physics, game mode, auras
 
 **Physics (both modes)**
-- **Rail:** a ring *on* the platform (from `rail.svg`, else `xtreme.svg`, else `XtremeConfig.railShare`), not a wall. Each touch catches the bey with `grabBase` (60%) + `grabPerDash` × dash, max 95%. A caught bey rides the ring, held by `railHold`.
-- **Centre dish:** the middle `PhysicsConfig.centerShare` (22%) is more concave, up to `centerBoost` (×2) more pull.
+- **Rail:** the line drawn in `rail.svg`, lying *on* the platform, not a wall. Each touch catches the bey with `grabBase` (60%) + `grabPerDash` × dash, max 95%. A caught bey rides along it whatever its shape, held by `railHold`, and leaves at an Xtreme exit or where an open rail ends.
+- **Floor:** slants down from every edge of the platform into a dish: the middle `PhysicsConfig.centerShare` (22%), up to `centerBoost` (×2) more pull. A stadium's own `floor` comes first.
 - **Momentum:** velocities are mm/s; contacts exchange impulses by mass (p = m-v kept). Blades also rub sideways (`spinKick`): strong for same spin, almost none for opposite spin; equal and opposite.
 - **Spirals:** short curves outward (toward the rail) or inward (`SpiralConfig`). Chance = base × `support` (the supporting coefficient) × (attack/100)^`attackExponent` × aggression × spin. Checked on every bey contact (`onContact`), wall bounce (`onWall`) and per second anywhere, staying mid included (`idlePerSec`). `inwardShare` of them go inward. The tangent follows the spin direction.
 - **Contact randomness** (contact points, unbalance, displacement) runs before the spiral check.
@@ -365,7 +357,8 @@ dart run tool/progression_selftest.dart  # 57 checks: curves, rewards, shop, sum
 ## 11. Adding to a project
 1. Copy `lib/features/bey_arena/`, `assets/bey_arena/`, `tool/arena_*.dart` and `tool/progression_selftest.dart`.
 2. In `pubspec.yaml`, under `flutter: assets:`, add:
-   - `assets/bey_arena/stadiums/standard/`
+   - each folder in `assets/bey_arena/stadiums/`
    - `assets/bey_arena/config/`
+   - `assets/bey_arena/effects/`
    - `assets/bey_arena/fallback/`
 3. `data/beyblade_adapter.dart` expects `lib/features/beyblade/` next to it. The engine itself needs nothing.
