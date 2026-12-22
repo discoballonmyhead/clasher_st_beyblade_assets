@@ -203,9 +203,8 @@ class StatValue extends Equatable {
   StatValue operator +(StatValue other) {
     if (!isProvided && !other.isProvided) return none;
     if (!hasTwo && !other.hasTwo) return StatValue.single(value + other.value);
-    final mode = isDualMode || other.isDualMode
-        ? StatMode.dualMode
-        : StatMode.dynamic;
+    final mode =
+        isDualMode || other.isDualMode ? StatMode.dualMode : StatMode.dynamic;
     return StatValue._(
         mode, value + other.value, secondValue + other.secondValue);
   }
@@ -305,7 +304,9 @@ class StatBlock extends Equatable {
   /// or the first mode.
   StatBlock get firstOnly => StatBlock({
         for (final k in StatKey.values)
-          k: this[k].isProvided ? StatValue.single(this[k].value) : StatValue.none,
+          k: this[k].isProvided
+              ? StatValue.single(this[k].value)
+              : StatValue.none,
       });
 
   /// Every stat's second number (single values stay): the end of the battle,
@@ -488,6 +489,13 @@ class Blade extends BeybladePart {
     required this.stats,
     required this.hasIntegratedRatchet,
     this.requiresSimpleRatchet = false,
+    this.diameterMm,
+    this.contactPoints,
+    this.unbalance,
+    this.recoil,
+    this.splitMode,
+    this.splitTopDataId,
+    this.splitBottomDataId,
   });
 
   final BeybladeArchetype archetype;
@@ -500,6 +508,27 @@ class Blade extends BeybladePart {
   /// randomizer offer nothing else. Sheet column `requiresSimpleRatchet`.
   final bool requiresSimpleRatchet;
 
+  // Bey Arena feel columns (blank = unknown). Ratings are 0-10.
+
+  /// Widest point in mm (sheet `diameterMm`).
+  final double? diameterMm;
+
+  /// Main striking edges (sheet `contactPoints`).
+  final int? contactPoints;
+
+  /// How lopsided the blade is, 0-10 (sheet `unbalance`).
+  final double? unbalance;
+
+  /// How hard it bounces itself back on a hit, 0-10 (sheet `recoil`).
+  final double? recoil;
+
+  /// `topBottom` for blades that come apart, e.g. Bullet Griffon (sheet
+  /// `splitMode`), with the halves' dataIDs (`splitTopDataId`,
+  /// `splitBottomDataId`).
+  final String? splitMode;
+  final String? splitTopDataId;
+  final String? splitBottomDataId;
+
   @override
   List<Object?> get props => [
         ...baseProps,
@@ -508,6 +537,13 @@ class Blade extends BeybladePart {
         stats,
         hasIntegratedRatchet,
         requiresSimpleRatchet,
+        diameterMm,
+        contactPoints,
+        unbalance,
+        recoil,
+        splitMode,
+        splitTopDataId,
+        splitBottomDataId,
       ];
 }
 
@@ -539,6 +575,8 @@ class Ratchet extends BeybladePart {
     this.heightMm,
     required this.stats,
     this.isSimple = false,
+    this.unbalance,
+    this.diameterMm,
   });
 
   final int? protrusions;
@@ -550,9 +588,21 @@ class Ratchet extends BeybladePart {
   /// `requiresSimpleRatchet` accepts. Sheet column `simpleRatchet`.
   final bool isSimple;
 
+  /// Bey Arena: how much it shifts the bey's weight off-centre, 0-10
+  /// (sheet `unbalance`), and its widest point in mm (`diameterMm`).
+  final double? unbalance;
+  final double? diameterMm;
+
   @override
-  List<Object?> get props =>
-      [...baseProps, protrusions, heightMm, stats, isSimple];
+  List<Object?> get props => [
+        ...baseProps,
+        protrusions,
+        heightMm,
+        stats,
+        isSimple,
+        unbalance,
+        diameterMm
+      ];
 }
 
 // ── BIT ─────────────────────────────────────────────────────────
@@ -584,6 +634,12 @@ class Bit extends BeybladePart {
     required this.stats,
     required this.isTwoStat,
     required this.hasIntegratedRatchet,
+    this.tipShape,
+    this.tipWidthMm,
+    this.tipFriction,
+    this.aggression,
+    this.unbalance,
+    this.orbitRadius,
   });
 
   final String baseName;
@@ -593,6 +649,25 @@ class Bit extends BeybladePart {
   final bool isTwoStat;
   final bool hasIntegratedRatchet;
 
+  // Bey Arena movement columns (blank = unknown). Ratings are 0-10.
+
+  /// flat, rush, point, taper, needle, ball, orb, gear, rubber, hexa
+  /// (sheet `tipShape`), and the tip's width in mm (`tipWidthMm`).
+  final String? tipShape;
+  final double? tipWidthMm;
+
+  /// Floor grip (sheet `friction`).
+  final double? tipFriction;
+
+  /// How often it swings out to the rail (sheet `aggression`).
+  final double? aggression;
+
+  /// How erratic the movement is (sheet `unbalance`).
+  final double? unbalance;
+
+  /// Where it settles in the bowl, 0 centre to 10 rail (sheet `orbitRadius`).
+  final double? orbitRadius;
+
   @override
   List<Object?> get props => [
         ...baseProps,
@@ -600,7 +675,13 @@ class Bit extends BeybladePart {
         movementStyle,
         stats,
         isTwoStat,
-        hasIntegratedRatchet
+        hasIntegratedRatchet,
+        tipShape,
+        tipWidthMm,
+        tipFriction,
+        aggression,
+        unbalance,
+        orbitRadius,
       ];
 }
 

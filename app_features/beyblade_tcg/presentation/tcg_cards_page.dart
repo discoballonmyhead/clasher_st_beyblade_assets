@@ -5,7 +5,7 @@ import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/beyblade_sync_cubit/beyblade_sync_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
 import 'package:clasher_st/features/beyblade_tcg/beyblade_tcg.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Browse the Beyblade TCG cards that came with the catalog download:
 /// search by name or number, filter by game (generation) and set, tap a
@@ -227,7 +227,7 @@ class _CardRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(meta.join(' · '),
+                Text(meta.join(' - '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
@@ -255,7 +255,7 @@ class _CardSheet extends StatelessWidget {
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 720),
-        builder: (_) => _CardSheet(card: card, all: all),
+        builder: (_) => SafeArea(child: _CardSheet(card: card, all: all)),
       );
 
   @override

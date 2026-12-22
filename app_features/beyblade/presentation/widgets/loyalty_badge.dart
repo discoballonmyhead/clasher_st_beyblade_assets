@@ -1,6 +1,6 @@
 import 'package:clasher_st/core/theme/app_theme.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Legal / Illegal / Unknown tag. Colours come from HoloTokens so they
 /// follow light and dark mode; the fixed AppTheme.success/error/warning

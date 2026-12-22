@@ -21,13 +21,13 @@
 // ── Source classification ────────────────────────────────────────────────────
 
 import 'dart:convert';
-
+import 'package:clasher_st/core/theme/icons/clasher_icon_font.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clasher_st/core/image_provider/local_image_provider_io.dart';
 import 'package:clasher_st/core/responsive/responsive_provider.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 bool isRemoteUrl(String? s) =>
     s != null && (s.startsWith('http://') || s.startsWith('https://'));
@@ -114,11 +114,12 @@ String? preferredAccessoryThumbUrl(Accessory? accessory) => accessory?.imageUrl;
 /// scaled" -- every PartImageThumb call site should derive [scale] from
 /// this instead of hardcoding a number, so a rule like "bits render
 /// small" can't silently apply in one place and be missed in another.
-double imageScaleFor(BeybladePart? part) => part is Bit
-    ? 0.6
-    : part is Ratchet
-        ? 0.8
-        : 1.0;
+double imageScaleFor(BeybladePart? part) => switch (part) {
+      Bit _ => 0.6,
+      LockChip _ => 0.75,
+      Ratchet _ => 0.8,
+      _ => 1.0,
+    };
 
 // ── The thumb ────────────────────────────────────────────────────────────────
 
@@ -142,11 +143,14 @@ class PartImageThumb extends StatelessWidget {
   final double scale;
 
   final BorderRadius? borderRadius;
+
+  /// Fill behind the artwork. Off by default (lists and the inventory draw
+  /// the part on their own surface); pass a colour where the part needs a
+  /// tile of its own, e.g. the minified build grid or the deck image.
   final Color? background;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final rc = ResponsiveProvider.config(context);
     final radius = borderRadius ?? BorderRadius.circular(rc.borderRadius);
     final source = beyImageProvider(imageUrl);
@@ -162,12 +166,14 @@ class PartImageThumb extends StatelessWidget {
     final px = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     final provider = ResizeImage.resizeIfNeeded(px, null, source);
 
+    final fill = background;
     return ClipRRect(
       borderRadius: radius,
       child: Container(
         width: size,
         height: size,
-        color: background ?? cs.surfaceContainerHighest,
+        // LEGACY: always filled with cs.surfaceContainerHighest.
+        color: fill,
         child: _scaled(
           Image(
             image: provider,
@@ -274,14 +280,14 @@ String partTypeKeyFor(BeybladePart part) => switch (part) {
 /// so the icon and the label for a given key can't drift apart across
 /// the home summary, the collection grid and the filter sheet.
 IconData iconForGroupKey(String groupKey) => switch (groupKey) {
-      'blades' => Icons.change_history,
-      'ratchets' => Icons.settings,
-      'bits' => Icons.circle_outlined,
-      'lockChips' => Icons.lock_outline,
-      'overBlades' => Icons.layers_outlined,
-      'metalBlades' => Icons.layers,
-      'mainBlades' => Icons.hexagon_outlined,
-      'assistBlades' => Icons.support_outlined,
+      'blades' => ClasherCustomIcons.bladeicon,
+      'ratchets' => ClasherCustomIcons.ratchetsicon,
+      'bits' => ClasherCustomIcons.bitsicon,
+      'lockChips' => ClasherCustomIcons.lockchip,
+      'overBlades' => ClasherCustomIcons.overbladeicon,
+      'metalBlades' => ClasherCustomIcons.metalbladeicon,
+      'mainBlades' => ClasherCustomIcons.mainbladeicon,
+      'assistBlades' => ClasherCustomIcons.assistbladesicon,
       'products' => Icons.inventory_2_outlined,
       'accessories' => Icons.category_outlined,
       _ => Icons.help_outline,

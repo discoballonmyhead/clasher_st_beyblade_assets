@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "match": {"kind": "blade", "name": "bullet griffon"},
+      "keywords": [
+        {"id": "split", "params": {
+          "hp": 0.5,
+          "children": [
+            {"label": "Upper", "hpShare": 0.5, "attack": 1.3, "defense": 0.8, "radius": 0.8},
+            {"label": "Lower", "hpShare": 0.5, "attack": 0.8, "defense": 1.3, "stamina": 1.2, "radius": 0.8}
+          ]
+        }}
+      ]
+    },
+    {
+      "match": {"kind": "blade", "name": "shark scale"},
+      "keywords": [{"id": "low_profile", "params": {"minDiff": 0, "bonus": 1.1}}]
+    },
+    {
+      "match": {"kind": "bit", "name": "operate"},
+      "modeLabels": ["Attack mode", "Defense mode"],
+      "keywords": [{"id": "dual_mode", "params": {"modes": [
+        [{"id": "haste", "params": {"cooldown": 10, "seconds": 2}}],
+        [{"id": "burst_guard", "params": {"amount": 0.03}}]
+      ]}}]
+    },
+    {
+      "match": {"kind": "blade", "name": "unicorn"},
+      "modeLabels": ["Spike mode", "Shield mode"],
+      "keywords": [{"id": "dual_mode", "params": {"modes": [
+        [{"id": "smash", "params": {"cooldown": 8, "mult": 1.6}}],
+        [{"id": "stat_mod", "params": {"mult": {"defense": 1.1}}}]
+      ]}}]
+    },
+    {
+      "match": {"kind": "blade", "name": "hells"},
+      "modeLabels": ["Mode 1", "Mode 2"],
+      "keywords": [{"id": "dual_mode"}]
+    },
+    {
+      "match": {"kind": "blade", "name": "nether"},
+      "modeLabels": ["Mode 1", "Mode 2"],
+      "keywords": [{"id": "dual_mode"}]
+    }
+  ],
+  "archetypes": {
+    "blade:attack": [{"id": "burst_breaker", "params": {"amount": 0.03}}]
+  }
+}

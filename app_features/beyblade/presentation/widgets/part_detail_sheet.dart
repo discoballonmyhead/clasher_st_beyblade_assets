@@ -4,7 +4,7 @@ import 'package:clasher_st/features/beyblade/presentation/widgets/loyalty_badge.
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/holo_stat_panel.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/stat_graph_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A part at a glance: picture, name, type, legality, mass, edition, its
 /// description and the stat radar. Every text wraps or shortens instead of overflowing, whatever
@@ -58,7 +58,7 @@ class PartDetailSheet extends StatelessWidget {
                       [
                         type,
                         if (part.code.trim().isNotEmpty) part.code,
-                      ].join(' · '),
+                      ].join(' - '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),

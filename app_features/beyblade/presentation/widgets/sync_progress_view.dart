@@ -1,7 +1,7 @@
 import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/beyblade_sync_cubit/beyblade_sync_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SyncProgressView extends StatelessWidget {
   const SyncProgressView({super.key, required this.state});

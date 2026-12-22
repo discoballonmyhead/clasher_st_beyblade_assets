@@ -1,6 +1,8 @@
 import 'package:clasher_st/core/widgets/app_beyblade_loading_indicator.dart';
 import 'package:clasher_st/features/beyblade/b_routes/beyblade_routes.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
+import 'package:clasher_st/features/beyblade/presentation/deck_export/deck_export_config.dart';
+import 'package:clasher_st/features/beyblade/presentation/deck_export/deck_export_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/detail_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/minified_beyblade_tile.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_detail_sheet.dart';
@@ -8,7 +10,7 @@ import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thu
 import 'package:clasher_st/features/beyblade/presentation/widgets/resolved_bey_thumb.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/holo_stat_panel.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/stats/stat_graph_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 // =============================================================================
@@ -39,12 +41,14 @@ Future<T?> _sheet<T>(BuildContext context,
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 640),
-    builder: (sheetContext) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.62,
-      minChildSize: 0.3,
-      maxChildSize: 0.95,
-      builder: builder,
+    builder: (sheetContext) => SafeArea(
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.62,
+        minChildSize: 0.3,
+        maxChildSize: 0.95,
+        builder: builder,
+      ),
     ),
   );
 }
@@ -119,7 +123,23 @@ Future<void> showDeckSheet(
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
-        _Heading(title),
+        Row(children: [
+          Expanded(child: _Heading(title)),
+          if (beys.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: IconButton(
+                tooltip: DeckExportText.export,
+                icon: const Icon(Icons.image_outlined),
+                onPressed: () {
+                  final router = GoRouter.of(context);
+                  Navigator.of(sheetContext).pop();
+                  router.push(BeybladeRoutes.deckExport,
+                      extra: DeckExportArgs(title: title, beys: beys));
+                },
+              ),
+            ),
+        ]),
         if (beys.isEmpty) const _Unavailable(),
         for (var i = 0; i < beys.length; i++)
           Padding(

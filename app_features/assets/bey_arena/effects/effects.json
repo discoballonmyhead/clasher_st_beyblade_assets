@@ -1,0 +1,34 @@
+{
+  "effects": {
+    "spark": {
+      "sheet": "spark.png",
+      "frames": 8,
+      "columns": 8,
+      "fps": 30,
+      "sizeMm": 34,
+      "blend": "plus"
+    },
+    "dust": {
+      "sheet": "dust.png",
+      "frames": 10,
+      "columns": 10,
+      "fps": 18,
+      "sizeMm": 70,
+      "rotate": true
+    },
+    "burst_flash": {
+      "sheet": "burst_flash.png",
+      "frames": 10,
+      "columns": 10,
+      "fps": 16,
+      "sizeMm": 60,
+      "blend": "plus"
+    }
+  },
+  "events": {
+    "spawn": "dust",
+    "hit": "spark",
+    "hitStrong": "spark",
+    "burst": "burst_flash"
+  }
+}

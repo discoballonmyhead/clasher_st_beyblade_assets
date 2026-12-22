@@ -2,7 +2,7 @@ import 'package:clasher_st/core/widgets/app_beyblade_loading_indicator.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/bey_inspect.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/minified_beyblade_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'resolved_bey_thumb.dart';
 

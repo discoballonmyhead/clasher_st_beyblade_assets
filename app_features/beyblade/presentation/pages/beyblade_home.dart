@@ -1,28 +1,26 @@
 import 'dart:async';
 import 'dart:developer' as dev;
-
+import 'package:clasher_st/core/theme/icons/clasher_icon_font.dart';
 import 'package:clasher_st/core/constants/trc_constant_tokens.dart';
+import 'package:clasher_st/core/guest/guest_access.dart';
 import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/core/responsive/responsive_extras.dart';
 import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:clasher_st/core/widgets/app_beyblade_loading_indicator.dart';
 import 'package:clasher_st/core/widgets/holow_components.dart';
-import 'package:clasher_st/features/bey_testing/bt_routes/bey_test_routes.dart';
 import 'package:clasher_st/features/beyblade/b_routes/beyblade_routes.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/beyblade_sync_cubit/beyblade_sync_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/ad_slot_placeholder.dart';
+import 'package:clasher_st/features/beyblade/presentation/widgets/manage_hub.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
 import 'package:clasher_st/features/news/presentation/cubit/news_feed_cubit.dart';
 import 'package:clasher_st/features/news/presentation/widgets/latest_releases_section.dart';
-import 'package:clasher_st/features/settings/stngs_routes/settings_routes.dart';
-import 'package:clasher_st/features/store_tracker/route_build/store_tracker_routes.dart';
 import 'package:clasher_st/features/user_collection/domain/entities/entities.dart';
-import 'package:clasher_st/features/user_collection/domain/usecases/usecases.dart';
 import 'package:clasher_st/features/user_collection/presentation/cubit/collection_summary_cubit/collection_summary_cubit.dart';
 import 'package:clasher_st/features/user_collection/presentation/cubit/wishlist_cubit/wishlist_cubit.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BeybladeHomePage extends StatelessWidget {
   const BeybladeHomePage({super.key});
@@ -45,25 +43,49 @@ class _BeybladeHomeView extends StatefulWidget {
 }
 
 class _BeybladeHomePageState extends State<_BeybladeHomeView> {
-  String? _expandedGeneration;
-
-  /// Distinguishes "the user hasn't touched a tile yet" from "the user
-  /// deliberately collapsed the auto-expanded one". Without it, the
-  /// listener below would helpfully re-open a tile the user just closed.
-  bool _userHasToggled = false;
+  final Set<String> _expandedGenerations = <String>{};
+  final Set<String> _collapsedByUser = <String>{};
 
   @override
   void initState() {
     super.initState();
     _loadAll();
+    final initialSummaries =
+        context.read<CollectionSummaryCubit>().state.summaries;
+    if (initialSummaries.isNotEmpty) {
+      _syncExpandedGenerations(initialSummaries);
+    }
+  }
+
+  void _syncExpandedGenerations(List<GenerationSummary> summaries) {
+    for (final summary in summaries) {
+      if (!_collapsedByUser.contains(summary.generation)) {
+        _expandedGenerations.add(summary.generation);
+      }
+    }
+  }
+
+  void _toggleGeneration(String generation) {
+    setState(() {
+      if (_expandedGenerations.contains(generation)) {
+        _expandedGenerations.remove(generation);
+        _collapsedByUser.add(generation);
+      } else {
+        _expandedGenerations.add(generation);
+        _collapsedByUser.remove(generation);
+      }
+    });
   }
 
   Future<void> _loadAll() async {
     dev.log('Loading dashboard', name: 'BeybladeHome');
     context.read<BeybladeSyncCubit>().ensureFreshOnFirstVisit();
-    context.read<WishlistCubit>().ensureLoaded();
     context.read<NewsFeedCubit>().load();
+    // On this device (empty for a web guest), so no sign-in needed.
     context.read<CollectionSummaryCubit>().load();
+    // Web guests have no wishlist yet.
+    if (GuestAccess.isGuest) return;
+    context.read<WishlistCubit>().ensureLoaded();
   }
 
   @override
@@ -124,6 +146,12 @@ class _BeybladeHomePageState extends State<_BeybladeHomeView> {
             ),
             SizedBox(height: rc.lg),
 
+            // ── Tutorials (hidden when there are none) ─────────────────────
+            // LEGACY (round 3): tutorials are the Socials → Tutorials tab.
+            // TutorialVideosSection(
+            //   onSeeAll: () => context.push(BeybladeRoutes.tutorials),
+            // ),
+
             // ── Collection ─────────────────────────────────────────────────
             SectionTitle(
               title: TrTokens.yourCollectionTxt.tr,
@@ -136,9 +164,8 @@ class _BeybladeHomePageState extends State<_BeybladeHomeView> {
 
             BlocConsumer<CollectionSummaryCubit, CollectionSummaryState>(
               listener: (context, state) {
-                if (state.loading || _userHasToggled) return;
-                setState(() => _expandedGeneration =
-                    initiallyExpandedGeneration(state.summaries));
+                if (state.loading) return;
+                setState(() => _syncExpandedGenerations(state.summaries));
               },
               builder: (context, state) {
                 if (state.loading) {
@@ -162,14 +189,9 @@ class _BeybladeHomePageState extends State<_BeybladeHomeView> {
                     for (final summary in state.summaries)
                       _GenerationSummaryTile(
                         summary: summary,
-                        expanded: _expandedGeneration == summary.generation,
-                        onToggle: () => setState(() {
-                          _userHasToggled = true;
-                          _expandedGeneration =
-                              _expandedGeneration == summary.generation
-                                  ? null
-                                  : summary.generation;
-                        }),
+                        expanded:
+                            _expandedGenerations.contains(summary.generation),
+                        onToggle: () => _toggleGeneration(summary.generation),
                       ),
                   ],
                 );
@@ -178,69 +200,8 @@ class _BeybladeHomePageState extends State<_BeybladeHomeView> {
 
             SizedBox(height: rc.lg),
 
-            // ── Navigation ─────────────────────────────────────────────────
-            SectionTitle(title: TrTokens.manageTxt.tr),
-            AdaptiveGrid(
-              minTileWidth: 260,
-              children: [
-                _NavCard(
-                  icon: Icons.inventory_2_outlined,
-                  title: TrTokens.colHead.tr,
-                  subtitle: TrTokens.myCollectionCardSub.tr,
-                  onTap: () => context.push(BeybladeRoutes.inventory),
-                ),
-                _NavCard(
-                  icon: Icons.favorite_border,
-                  title: TrTokens.colWishlist.tr,
-                  subtitle: TrTokens.wishlistCardSub.tr,
-                  onTap: () => context.push(BeybladeRoutes.wishlist),
-                ),
-                _NavCard(
-                  icon: Icons.collections_bookmark_outlined,
-                  title: TrTokens.decksCombosCardTitle.tr,
-                  subtitle: TrTokens.decksCombosCardSub.tr,
-                  onTap: () => context.push(BeybladeRoutes.combosDecks),
-                ),
-                _NavCard(
-                  icon: Icons.inventory_2_outlined,
-                  title: TrTokens.kitsPageTitle.tr,
-                  subtitle: TrTokens.kitsCardSubtitle.tr,
-                  onTap: () => context.push(BeybladeRoutes.partLists),
-                ),
-                //TODO UPCOMING
-                // _NavCard(
-                //   icon: Icons.style_outlined,
-                //   title: TrTokens.cardGameCardTitle.tr,
-                //   subtitle: TrTokens.cardGameCardSub.tr,
-                //   onTap: () => context.push(BeybladeRoutes.tcg),
-                // ),
-                _NavCard(
-                  icon: Icons.science_outlined,
-                  title: TrTokens.testingCardTitle.tr,
-                  subtitle: TrTokens.testingCardSub.tr,
-                  onTap: () => context.push(BeyTestRoutes.home),
-                ),
-                _NavCard(
-                  icon: Icons.storefront_outlined,
-                  title: TrTokens.storeTrackerHead.tr,
-                  subtitle: TrTokens.storeTrackerHomeSubhead.tr,
-                  onTap: () => context.push(StoreTrackerRoutes.list),
-                ),
-                //TODO BETA
-                // _NavCard(
-                //   icon: Icons.storefront_outlined,
-                //   title: TrTokens.shopHead.tr,
-                //   subtitle: TrTokens.shopSettingsSubhead.tr,
-                //   onTap: () => context.push(ShopRoutes.shop),
-                // ),
-                _NavCard(
-                  icon: Icons.settings_outlined,
-                  title: TrTokens.settingsDataCardTitle.tr,
-                  subtitle: TrTokens.settingsDataCardSub.tr,
-                  onTap: () => context.push(SettingsRoutes.home),
-                ),
-              ],
-            ),
+            // ── Manage: grouped panels, tiles or list (manage_hub.dart) ──
+            const BeybladeManageHub(),
           ],
         ),
       ),
@@ -407,12 +368,12 @@ class _GenerationSummaryTile extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 HoloIconButton(
-                                  icon: Icons.insights_outlined,
+                                  icon: ClasherCustomIcons.analyticsicon,
                                   onPressed: () =>
                                       context.push(BeybladeRoutes.analytics),
                                   variant: HoloButtonVariant.outline,
                                   size: 36,
-                                  iconSize: 20,
+                                  iconSize: 15,
                                 ),
                               ],
                             ),
@@ -457,68 +418,69 @@ class _CountChip extends StatelessWidget {
   }
 }
 
-class _NavCard extends StatelessWidget {
-  const _NavCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
+// LEGACY (round 3): replaced by BeybladeManageHub.
+// class _NavCard extends StatelessWidget {
+//   const _NavCard({
+//     required this.icon,
+//     required this.title,
+//     required this.subtitle,
+//     required this.onTap,
+//   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+//   final IconData icon;
+//   final String title;
+//   final String subtitle;
+//   final VoidCallback onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
+//   @override
+//   Widget build(BuildContext context) {
+//     final cs = Theme.of(context).colorScheme;
+//     final tt = Theme.of(context).textTheme;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  shape: AppTheme.bevelChip,
-                ),
-                child: Icon(icon, size: 20, color: cs.primary),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.6)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+//     return Card(
+//       clipBehavior: Clip.antiAlias,
+//       child: InkWell(
+//         onTap: onTap,
+//         child: Padding(
+//           padding: const EdgeInsets.all(16),
+//           child: Row(
+//             children: [
+//               Container(
+//                 width: 42,
+//                 height: 42,
+//                 alignment: Alignment.center,
+//                 decoration: ShapeDecoration(
+//                   color: cs.primary.withValues(alpha: 0.12),
+//                   shape: AppTheme.bevelChip,
+//                 ),
+//                 child: Icon(icon, size: 20, color: cs.primary),
+//               ),
+//               const SizedBox(width: 14),
+//               Expanded(
+//                 child: Column(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   mainAxisSize: MainAxisSize.min,
+//                   children: [
+//                     Text(title,
+//                         maxLines: 1,
+//                         overflow: TextOverflow.ellipsis,
+//                         style: tt.titleSmall
+//                             ?.copyWith(fontWeight: FontWeight.w700)),
+//                     const SizedBox(height: 2),
+//                     Text(subtitle,
+//                         maxLines: 2,
+//                         overflow: TextOverflow.ellipsis,
+//                         style:
+//                             tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+//                   ],
+//                 ),
+//               ),
+//               Icon(Icons.chevron_right,
+//                   color: cs.onSurfaceVariant.withValues(alpha: 0.6)),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+// }

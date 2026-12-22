@@ -19,7 +19,7 @@ import 'package:clasher_st/features/user_collection/presentation/cubit/inventory
 import 'package:clasher_st/features/user_collection/presentation/cubit/wishlist_cubit/wishlist_cubit.dart';
 import 'package:clasher_st/features/user_collection/presentation/pages/collection_analytics_page.dart';
 import 'package:clasher_st/features/user_collection/presentation/widgets/manage_inventory_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -243,7 +243,8 @@ class _DetailPageState extends State<DetailPage> {
           }
         }
         final combos = <ResolvedStockCombo>[
-          for (final c in await repo.getStockCombosForProduct(product.productId))
+          for (final c
+              in await repo.getStockCombosForProduct(product.productId))
             ResolvedStockCombo(combo: c, parts: await _comboParts(repo, c)),
         ];
         return _ResolvedDetail(
@@ -520,7 +521,7 @@ class _Identity extends StatelessWidget {
           preferredThumbUrl(part, compact: false),
           imageScaleFor(part),
           part.name,
-          '${part.manufacturer} · ${part.hobbyGeneration}',
+          '${part.manufacturer} - ${part.hobbyGeneration}',
           part.legality,
           part.isIncomplete,
         ),
@@ -528,7 +529,7 @@ class _Identity extends StatelessWidget {
           preferredProductThumbUrl(product, compact: false),
           1.0,
           product.productName,
-          '${product.manufacturer} · ${product.hobbyGeneration}',
+          '${product.manufacturer} - ${product.hobbyGeneration}',
           null,
           product.isIncomplete,
         ),
@@ -536,7 +537,7 @@ class _Identity extends StatelessWidget {
           preferredAccessoryThumbUrl(accessory),
           1.0,
           accessory.name,
-          '${accessory.manufacturer} · ${accessory.hobbyGeneration}',
+          '${accessory.manufacturer} - ${accessory.hobbyGeneration}',
           null,
           accessory.isIncomplete,
         ),
@@ -835,7 +836,8 @@ class _PartSections extends StatelessWidget {
                 label: 'Credits',
                 value: part.credits!,
                 icon: Icons.volunteer_activism_outlined,
-                details: 'The people who contributed this entry\'s data or pictures.',
+                details:
+                    'The people who contributed this entry\'s data or pictures.',
               ),
           ],
         ),
@@ -1127,7 +1129,7 @@ class _StockComboCard extends StatelessWidget {
                       Text(
                         combo.combo == null
                             ? combo.product.manufacturer
-                            : '${combo.combo!.name} · ${combo.product.manufacturer}',
+                            : '${combo.combo!.name} - ${combo.product.manufacturer}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style:
@@ -1271,7 +1273,8 @@ class _AccessorySections extends StatelessWidget {
                 label: 'Credits',
                 value: accessory.credits!,
                 icon: Icons.volunteer_activism_outlined,
-                details: 'The people who contributed this entry\'s data or pictures.',
+                details:
+                    'The people who contributed this entry\'s data or pictures.',
               ),
           ],
         ),
@@ -1280,7 +1283,9 @@ class _AccessorySections extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: ContributePictureButton(
             target: ContributionTarget(
-                type: 'accessories', id: accessory.dataId, name: accessory.name),
+                type: 'accessories',
+                id: accessory.dataId,
+                name: accessory.name),
             hasPicture: accessory.imageUrl != null,
           ),
         ),
@@ -1366,7 +1371,8 @@ class _ProductSections extends StatelessWidget {
                 label: 'Credits',
                 value: product.credits!,
                 icon: Icons.volunteer_activism_outlined,
-                details: 'The people who contributed this entry\'s data or pictures.',
+                details:
+                    'The people who contributed this entry\'s data or pictures.',
               ),
           ],
         ),
@@ -1375,7 +1381,9 @@ class _ProductSections extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: ContributePictureButton(
             target: ContributionTarget(
-                type: 'products', id: product.productId, name: product.productName),
+                type: 'products',
+                id: product.productId,
+                name: product.productName),
             hasPicture: product.boxImageUrl != null,
           ),
         ),
@@ -1435,8 +1443,8 @@ class _ProductSections extends StatelessWidget {
                                 ?.copyWith(fontWeight: FontWeight.w600)),
                         Text(
                           item.part == null
-                              ? 'Accessory · qty ${item.quantity}'
-                              : '${displayLabelForPartType(item.partTypeKey ?? '')} · qty ${item.quantity}',
+                              ? 'Accessory - qty ${item.quantity}'
+                              : '${displayLabelForPartType(item.partTypeKey ?? '')} - qty ${item.quantity}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: tt.bodySmall
@@ -1728,7 +1736,7 @@ class _ActionBar extends StatelessWidget {
                                         ?.copyWith(color: cs.onSurfaceVariant)),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${owned.entry.ownedQuantity} owned · '
+                                  '${owned.entry.ownedQuantity} owned - '
                                   '${owned.entry.quantityInHand} in hand',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

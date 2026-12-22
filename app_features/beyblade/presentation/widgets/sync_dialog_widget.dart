@@ -4,7 +4,7 @@ import 'package:clasher_st/core/widgets/app_dialog_widget.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/beyblade_sync_cubit/beyblade_sync_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/beyblade_sync_cubit/beyblade_sync_state.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/sync_progress_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class SyncDialogLauncher {

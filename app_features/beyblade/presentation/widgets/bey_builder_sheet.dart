@@ -1,6 +1,6 @@
 import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'beyblade_builder_content.dart';
 
@@ -21,14 +21,16 @@ class BeyBuilderSheet {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * 0.9,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-              rc.horizontalPadding, rc.md, rc.horizontalPadding, 0),
-          child: BeybladeBuilderContent(
-            initialLoadout: initialLoadout,
-            onConfirm: (b) => Navigator.of(sheetContext).pop(b),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.9,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                rc.horizontalPadding, rc.md, rc.horizontalPadding, 0),
+            child: BeybladeBuilderContent(
+              initialLoadout: initialLoadout,
+              onConfirm: (b) => Navigator.of(sheetContext).pop(b),
+            ),
           ),
         ),
       ),

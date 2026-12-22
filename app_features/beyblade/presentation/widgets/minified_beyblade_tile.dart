@@ -1,7 +1,7 @@
 import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/loyalty_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'part_image_thumb.dart';
 
@@ -94,7 +94,7 @@ class _FilledContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ConnectedPartsGrid(parts: parts),
+          _ConnectedPartsGrid(animate: true, parts: parts),
           SizedBox(height: rc.sm),
           Text(
             parts.map((p) => p.name).join(' + '),
@@ -348,6 +348,18 @@ class _ConnectedPartsGridState extends State<_ConnectedPartsGrid>
           }
         }
 
+        // Each part sits on its own filled tile (the thumb no longer fills
+        // itself), so the connector lines stop at the tile edge instead of
+        // showing through, and every corner uses the same radius.
+        final radius = BorderRadius.circular(rc.borderRadius / 2);
+        Widget tile(int i) => PartImageThumb(
+              imageUrl: preferredThumbUrl(widget.parts[i]),
+              size: tileSize,
+              scale: imageScaleFor(widget.parts[i]) * 0.9,
+              borderRadius: radius,
+              background: cs.surfaceContainerHighest,
+            );
+
         final totalMs = _controller.duration!.inMilliseconds > 0
             ? _controller.duration!.inMilliseconds.toDouble()
             : 1.0;
@@ -363,19 +375,12 @@ class _ConnectedPartsGridState extends State<_ConnectedPartsGrid>
                   final left = (i % _perRow) * (tileSize + gap);
                   final top = (i ~/ _perRow) * (tileSize + rowGap);
 
-                  Widget tileWidget = Positioned(
+                  final Widget tileWidget = Positioned(
                     left: left,
                     top: top,
                     width: tileSize,
                     height: tileSize,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(rc.borderRadius / 2),
-                      child: PartImageThumb(
-                        imageUrl: preferredThumbUrl(widget.parts[i]),
-                        size: tileSize,
-                        scale: imageScaleFor(widget.parts[i]),
-                      ),
-                    ),
+                    child: tile(i),
                   );
 
                   if (!widget.animate) return [tileWidget];
@@ -400,22 +405,15 @@ class _ConnectedPartsGridState extends State<_ConnectedPartsGrid>
                       height: tileSize,
                       child: SlideTransition(
                         position: Tween<Offset>(
-                          begin: const Offset(
-                              -0.3, 0), // Slide in from left to right
+                          // A short slide, so a tile never sweeps over its
+                          // left neighbour while it fades in.
+                          begin: const Offset(-0.12, 0),
                           end: Offset.zero,
                         ).animate(curvedAnim),
                         child: FadeTransition(
                           opacity: Tween<double>(begin: 0.0, end: 1.0)
                               .animate(curvedAnim),
-                          child: ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(rc.borderRadius / 2),
-                            child: PartImageThumb(
-                              imageUrl: preferredThumbUrl(widget.parts[i]),
-                              size: tileSize,
-                              scale: imageScaleFor(widget.parts[i]),
-                            ),
-                          ),
+                          child: tile(i),
                         ),
                       ),
                     ),

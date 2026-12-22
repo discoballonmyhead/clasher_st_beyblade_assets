@@ -2,7 +2,7 @@ import 'package:clasher_st/core/responsive/responsive_provider.dart';
 import 'package:clasher_st/core/widgets/app_beyblade_loading_indicator.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/beyblade_sync_cubit/beyblade_sync_state.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/sync_dialog_widget.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SyncStatusCard extends StatelessWidget {
   const SyncStatusCard({super.key, required this.state});

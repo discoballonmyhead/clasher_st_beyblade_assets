@@ -1,0 +1,14 @@
+{
+  "id": "obstacles",
+  "name": "Obstacle Course",
+  "diameterMm": 420,
+  "concavity": 1.0,
+  "barrierRestitution": 0.55,
+  "obstructions": {
+    "sweeper": {
+      "rotate": { "speed": 60, "pivot": "centre" },
+      "restitution": 0.8,
+      "damage": 2
+    }
+  }
+}

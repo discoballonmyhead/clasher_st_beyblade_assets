@@ -1,6 +1,6 @@
 import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/beyblade_stack_preview.dart';

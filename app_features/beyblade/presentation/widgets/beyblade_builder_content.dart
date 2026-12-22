@@ -14,7 +14,7 @@ import 'package:clasher_st/features/beyblade/presentation/cubit/bey_builder_cubi
 import 'package:clasher_st/features/beyblade/presentation/cubit/part_picker_cubit/part_picker_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/part_picker_cubit/part_picker_state.dart';
 import 'package:clasher_st/features/beyblade/utils/catalog_randomizer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'combined_stats_panel.dart';
@@ -475,7 +475,7 @@ class _ConnectedTile extends StatelessWidget {
         : [
             if (part.hobbyGeneration.trim().isNotEmpty) part.hobbyGeneration,
             if (variant != null && variant.isNotEmpty) variant,
-          ].join(' · ');
+          ].join(' - ');
 
     return Material(
       color: filled ? cs.surfaceContainerHighest : Colors.transparent,
