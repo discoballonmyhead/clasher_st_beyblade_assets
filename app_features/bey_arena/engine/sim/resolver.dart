@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import '../config/arena_config.dart';
+import '../mechanics/builtin_keywords.dart';
+import '../mechanics/keyword.dart';
 import '../mechanics/keyword_spec.dart';
 import '../model/bey_build.dart';
 import '../model/part_spec.dart';
@@ -150,7 +152,12 @@ class BeyResolver {
         bonus(StatId.maxHp);
     final maxSpin = c.spinBase * (1 + c.spinPerStamina * _norm(sta)) * bonus(StatId.maxSpin);
 
+    registerBuiltinKeywords();
+    _dropRepeats(keywords);
     keywords.addAll(b.extraKeywords);
+    if (!config.abilities) {
+      keywords.removeWhere((k) => KeywordRegistry.instance.isAbility(k.id));
+    }
 
     // A blade that comes apart (Bullet Griffon) splits at half HP unless
     // part_mechanics.json sets its own split.
@@ -195,6 +202,14 @@ class BeyResolver {
       }
     });
     return ResolvedBey(b, out, keywords, filled);
+  }
+
+  /// The same ability on two parts counts once, so two Hardens don't take
+  /// turns forever. The blade's comes first.
+  static void _dropRepeats(List<KeywordSpec> keywords) {
+    final seen = <String>{};
+    keywords.retainWhere(
+        (k) => !KeywordRegistry.instance.isAbility(k.id) || seen.add(k.id));
   }
 
   static const _bonusApplied = {

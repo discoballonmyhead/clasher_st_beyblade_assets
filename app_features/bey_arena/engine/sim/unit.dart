@@ -137,6 +137,9 @@ class BeyUnit {
 
   bool hasStatus(String id) => statuses.any((s) => s.def.id == id);
 
+  /// Other beys pass through it.
+  bool get isIntangible => statuses.any((s) => s.def.intangible);
+
   bool get isSilenced => statuses.any((s) => s.def.blocksActives);
   bool get canDash => !statuses.any((s) => s.def.blocksDash);
   bool get canDrive => !statuses.any((s) => s.def.blocksDrive);

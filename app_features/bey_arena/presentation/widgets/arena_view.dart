@@ -10,8 +10,10 @@ import '../../engine/core/vec2.dart';
 import '../../engine/mechanics/builtin_keywords.dart';
 import '../../engine/model/part_spec.dart';
 import '../../engine/sim/unit.dart';
+import '../../engine/sim/zones.dart';
 import '../../engine/stadium/stadium.dart';
 import '../../ui/arena_ui.dart';
+import '../arena_text.dart';
 import '../controller/arena_controller.dart';
 
 /// Colours of the battle view (fixed so beys read on any app theme).
@@ -154,6 +156,10 @@ class _ArenaViewState extends State<ArenaView>
                   ),
                   for (final u in c.alive) _sprite(u, tf, c),
                   for (final d in c.debris) _piece(d, tf, c),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                        child: CustomPaint(painter: AbilityPainter(c, tf, widget.palette))),
+                  ),
                 ],
               ),
             ),
@@ -227,6 +233,7 @@ class _ArenaViewState extends State<ArenaView>
         child: Transform.scale(scale: 1 + 0.9 * (1 - t), child: sprite),
       );
     }
+    if (u.isIntangible) sprite = Opacity(opacity: 0.35, child: sprite);
     return Positioned(
       key: ValueKey(u.uid),
       left: p.dx - d / 2,
@@ -545,6 +552,7 @@ class _FxPainter extends CustomPainter {
         canvas.drawPath(path, edge);
       }
     }
+    _zones(canvas);
     // Aura rings: green for buffs on allies, purple for debuffs on enemies.
     for (final u in c.alive) {
       for (final k in u.keywords) {
@@ -595,6 +603,7 @@ class _FxPainter extends CustomPainter {
         FlashKind.burst => const Color(0xFFFFD84D),
         FlashKind.out => const Color(0xFFB8C2D6),
         FlashKind.spawn => const Color(0xFFD9E6FF),
+        FlashKind.wave => const Color(0xFFFFE08A),
       };
       final radius = (8 + 22 * f.size * t) * tf.scale * 2;
       canvas.drawCircle(
@@ -618,6 +627,178 @@ class _FxPainter extends CustomPainter {
     }
   }
 
+  /// Patches on the floor: ice, fire, tar, whirlpools and magnet fields.
+  void _zones(Canvas canvas) {
+    for (final z in c.battle?.zones ?? const <FloorZone>[]) {
+      final p = tf.toPx(z.pos);
+      final r = z.radius * tf.scale;
+      final fade = math.min(1.0, z.share * 3);
+      final color = switch (z.kind) {
+        'frost' => const Color(0xFF9BE7FF),
+        'blaze' => const Color(0xFFFF7A2F),
+        'tar' => const Color(0xFF4A3B2A),
+        'whirlpool' => const Color(0xFF3FA9FF),
+        _ => const Color(0xFFD58BFF),
+      };
+      final spin = c.roundTime * 5;
+      canvas.drawCircle(
+          p,
+          r,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              color.withValues(alpha: 0.5 * fade),
+              color.withValues(alpha: 0.28 * fade),
+              color.withValues(alpha: 0),
+            ], stops: const [0, 0.75, 1]).createShader(Rect.fromCircle(center: p, radius: r)));
+      final line = Paint()
+        ..color = color.withValues(alpha: 0.7 * fade)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.6;
+      switch (z.kind) {
+        case 'whirlpool' || 'magnet':
+          // Arcs turning inward.
+          for (var i = 0; i < 6; i++) {
+            final share = 0.3 + 0.65 * (((i / 6) - c.roundTime * 0.6) % 1.0);
+            canvas.drawArc(Rect.fromCircle(center: p, radius: r * share),
+                spin + i * 1.3, 1.5, false, line);
+          }
+        case 'frost':
+          for (var i = 0; i < 3; i++) {
+            final d = Offset(math.cos(i * math.pi / 3), math.sin(i * math.pi / 3)) * (r * 0.5);
+            canvas.drawLine(p - d, p + d, line);
+          }
+        case 'blaze':
+          for (var i = 0; i < 5; i++) {
+            final a = i * 1.257 + z.pos.x;
+            final up = (c.roundTime * 1.6 + i * 0.37) % 1.0;
+            canvas.drawCircle(
+                p + Offset(math.cos(a) * r * 0.5, math.sin(a) * r * 0.5 - up * r * 0.5),
+                r * 0.16 * (1 - up),
+                Paint()..color = const Color(0xFFFFD25E).withValues(alpha: fade * (1 - up)));
+          }
+      }
+    }
+  }
+
   @override
   bool shouldRepaint(_FxPainter old) => true;
+}
+
+/// Over the beys: what their statuses look like, and the names of the
+/// abilities they use.
+class AbilityPainter extends CustomPainter {
+  AbilityPainter(this.c, this.tf, this.palette);
+
+  final ArenaController c;
+  final ArenaTransform tf;
+  final ArenaPalette palette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final u in c.alive) {
+      if (u.statuses.isEmpty) continue;
+      final p = tf.toPx(u.pos);
+      final r = u.radius * tf.scale;
+      for (final s in u.statuses) {
+        // Blinks when it is about to end.
+        if (s.remaining < 0.5 && (s.remaining * 12).floor().isOdd) continue;
+        _status(canvas, s.def.id, p, r, u.angle);
+      }
+    }
+    for (final o in c.callouts) {
+      final t = o.t;
+      final tp = TextPainter(
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        text: TextSpan(
+          text: ArenaText.current.keywordLabel(o.keywordId).toUpperCase(),
+          style: TextStyle(
+            fontSize: (15 * tf.scale).clamp(10.0, 17.0),
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.8,
+            color: Color.lerp(palette.side(o.unit.side), Colors.white, 0.55)!
+                .withValues(alpha: t < 0.7 ? 1 : (1 - t) / 0.3),
+            shadows: const [Shadow(blurRadius: 4), Shadow(blurRadius: 2)],
+          ),
+        ),
+      )..layout();
+      final p = tf.toPx(o.unit.pos);
+      final at = Offset(p.dx - tp.width / 2,
+          p.dy - o.unit.radius * tf.scale - tp.height - 4 - 14 * t);
+      tp.paint(
+          canvas,
+          Offset(at.dx.clamp(0.0, math.max(0.0, size.width - tp.width)),
+              at.dy.clamp(0.0, math.max(0.0, size.height - tp.height))));
+      tp.dispose();
+    }
+  }
+
+  void _status(Canvas canvas, String id, Offset p, double r, double angle) {
+    Paint line(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    void polygon(int sides, double radius, double turn, Paint paint) {
+      final path = Path();
+      for (var i = 0; i < sides; i++) {
+        final a = turn + i * 2 * math.pi / sides;
+        final o = p + Offset(math.cos(a), math.sin(a)) * radius;
+        i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+      }
+      canvas.drawPath(path..close(), paint);
+    }
+
+    switch (id) {
+      case 'hardened':
+        polygon(6, r * 1.08, 0.3, Paint()..color = const Color(0x66C9D3E0));
+        polygon(6, r * 1.12, 0.3, line(const Color(0xFFE8EEF6), 2.4));
+      case 'braced' || 'shielded':
+        canvas.drawCircle(p, r * 1.12, line(const Color(0xFFB9C7FF), 2));
+      case 'bubbled':
+        canvas.drawCircle(p, r * 1.25, Paint()..color = const Color(0x334FD8FF));
+        canvas.drawCircle(p, r * 1.25, line(const Color(0xFF9BEBFF), 2));
+        canvas.drawArc(Rect.fromCircle(center: p, radius: r), -2.4, 0.8, false,
+            line(const Color(0xCCFFFFFF), 2.5));
+      case 'spiked':
+        for (var i = 0; i < 10; i++) {
+          final a = angle * 0.3 + i * math.pi / 5;
+          final d = Offset(math.cos(a), math.sin(a)), n = Offset(-d.dy, d.dx);
+          canvas.drawPath(
+              Path()
+                ..moveTo((p + d * r * 1.38).dx, (p + d * r * 1.38).dy)
+                ..lineTo((p + d * r * 0.98 + n * r * 0.12).dx, (p + d * r * 0.98 + n * r * 0.12).dy)
+                ..lineTo((p + d * r * 0.98 - n * r * 0.12).dx, (p + d * r * 0.98 - n * r * 0.12).dy)
+                ..close(),
+              Paint()..color = const Color(0xFFD7DEE8));
+        }
+      case 'anchored':
+        polygon(4, r * 1.2, math.pi / 4, line(const Color(0xFFFFC857), 3));
+      case 'burning':
+        canvas.drawCircle(
+            p,
+            r * 1.05,
+            Paint()
+              ..color = const Color(0x88FF6A1F)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      case 'slipping':
+        canvas.drawCircle(p, r, Paint()..color = const Color(0x449BE7FF));
+      case 'stuck':
+        canvas.drawCircle(p, r, Paint()..color = const Color(0x552C2115));
+      case 'charged' || 'hasted':
+        canvas.drawArc(Rect.fromCircle(center: p, radius: r * 1.15), angle, 2, false,
+            line(const Color(0xFFFFE45E), 2.5));
+        canvas.drawArc(Rect.fromCircle(center: p, radius: r * 1.15), angle + math.pi, 2,
+            false, line(const Color(0xFFFFE45E), 2.5));
+      case 'stunned' || 'silenced':
+        for (var i = 0; i < 3; i++) {
+          final a = angle * 0.15 + i * 2 * math.pi / 3;
+          canvas.drawCircle(p + Offset(math.cos(a), math.sin(a) * 0.5) * r + Offset(0, -r * 0.6),
+              2.5, Paint()..color = const Color(0xFFFFE45E));
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(AbilityPainter old) => true;
 }

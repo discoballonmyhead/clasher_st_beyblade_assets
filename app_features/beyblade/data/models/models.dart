@@ -59,6 +59,7 @@ class _SharedPartFieldsModel {
         bladerIds = parseIdList(ciGet(row, 'bladerIDs')),
         credits = nullableString(ciGet(row, 'credits')),
         description = nullableString(ciGet(row, 'description')),
+        abilities = nullableString(ciGet(row, 'abilities')),
         stats = parseStats(row),
         mass = parseDouble(ciGet(row, 'mass')) ?? 0,
         legalityRaw = requiredString(row, 'wbolegality'),
@@ -82,6 +83,7 @@ class _SharedPartFieldsModel {
   final List<String> bladerIds;
   final String? credits;
   final String? description;
+  final String? abilities;
 
   /// The six stats with the row's dynamicStat / twoStat flags applied.
   final StatBlock stats;
@@ -149,6 +151,7 @@ class BladeModel {
         splitMode: splitMode,
         splitTopDataId: splitTopDataId,
         splitBottomDataId: splitBottomDataId,
+        abilities: _shared.abilities,
       );
 }
 
@@ -196,6 +199,7 @@ class RatchetModel {
         isSimple: isSimple,
         unbalance: unbalance,
         diameterMm: diameterMm,
+        abilities: _shared.abilities,
       );
 }
 
@@ -254,6 +258,7 @@ class BitModel {
         aggression: aggression,
         unbalance: unbalance,
         orbitRadius: orbitRadius,
+        abilities: _shared.abilities,
       );
 }
 

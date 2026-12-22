@@ -1,3 +1,5 @@
+import '../engine/mechanics/keyword.dart';
+import '../engine/mechanics/status.dart';
 import '../engine/sim/events.dart';
 import '../progression/progression_rules.dart';
 
@@ -267,7 +269,7 @@ class ArenaText {
       KeywordTriggered(:final unit, :final keywordId, :final detail) =>
         '${t(e.time)}  ${unit.name}: ${keywordLabel(keywordId)}${detail == null ? '' : ' ($detail)'}',
       StatusApplied(:final unit, :final statusId) =>
-        '${t(e.time)}  ${unit.name} is $statusId',
+        '${t(e.time)}  ${unit.name}: ${statusLabel(statusId)}',
       XtremeGrab(:final unit, :final fromDash) =>
         '${t(e.time)}  ${unit.name} rides the Xtreme line${fromDash ? ' (X-Dash)' : ''}',
       XDashUsed(:final unit) => '${t(e.time)}  ${unit.name} X-Dash!',
@@ -300,12 +302,18 @@ class ArenaText {
         'low_profile' => 'low profile',
         'burst_guard' => 'burst guard',
         'burst_breaker' => 'burst breaker',
-        'smash' => 'Smash',
-        'spin_steal' => 'Spin Steal',
-        'haste' => 'Haste',
-        'jolt' => 'Jolt',
         'regen' => 'regen',
         'aura' => 'aura',
-        _ => id.replaceAll('_', ' '),
+        _ => KeywordRegistry.instance.nameOf(id) ?? id.replaceAll('_', ' '),
       };
+
+  /// What an ability or mechanic does, or '' when nobody wrote it.
+  String keywordHelp(String id) => KeywordRegistry.instance.describe(id);
+
+  String statusLabel(String id) => StatusRegistry.instance[id]?.name ?? id;
+
+  String get abilities => 'Abilities';
+  String get abilitiesOn => 'Whacky abilities';
+  String get abilitiesHint => 'Off: parts and physics only.';
+  String get noAbilities => 'No abilities on these parts.';
 }

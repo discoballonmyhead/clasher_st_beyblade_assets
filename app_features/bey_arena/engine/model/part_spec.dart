@@ -128,6 +128,7 @@ class PartSpec {
     this.splitBottomId,
     this.splitTop,
     this.splitBottom,
+    this.abilities,
   });
 
   /// Unique across kinds: `<kind>:<catalog dataId>`, e.g. `blade:12`. The
@@ -149,8 +150,13 @@ class PartSpec {
 
   final Map<PartStat, PartStatValue> stats;
 
-  /// Mechanics attached to this part (from part_mechanics.json).
+  /// Mechanics attached to this part (from part_mechanics.json and
+  /// [abilities]).
   final List<KeywordSpec> keywords;
+
+  /// The catalog's `abilities` for this part: null when blank, empty for
+  /// `none`. Filled in, they replace the ones in part_mechanics.json.
+  final List<KeywordSpec>? abilities;
 
   final String? imageUrl;
   final String? minifiedImageUrl;
@@ -249,6 +255,7 @@ class PartSpec {
         splitBottomId: splitBottomId,
         splitTop: splitTop ?? this.splitTop,
         splitBottom: splitBottom ?? this.splitBottom,
+        abilities: abilities,
       );
 
   /// The arena id for a catalog part: `blade:12`, `ratchet:12`, `bit:12`.

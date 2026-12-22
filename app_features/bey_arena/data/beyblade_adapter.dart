@@ -4,6 +4,7 @@
 // project and this keeps working whatever the package is called.
 import '../../beyblade/domain/entities/entities.dart' as cat;
 import '../engine/data/part_mechanics.dart';
+import '../engine/mechanics/keyword_spec.dart';
 import '../engine/model/bey_build.dart';
 import '../engine/model/part_spec.dart';
 
@@ -71,6 +72,7 @@ class BeybladeAdapter {
         splitTopId: b.splitTopDataId == null ? null : PartSpec.scopedId(PartKind.blade, b.splitTopDataId!),
         splitBottomId:
             b.splitBottomDataId == null ? null : PartSpec.scopedId(PartKind.blade, b.splitBottomDataId!),
+        abilities: KeywordSpec.parseList(b.abilities),
       ));
 
   PartSpec ratchet(cat.Ratchet r) => mechanics.apply(PartSpec(
@@ -85,6 +87,7 @@ class BeybladeAdapter {
         contactPoints: r.protrusions,
         unbalance: r.unbalance,
         diameterMm: _size(r.diameterMm),
+        abilities: KeywordSpec.parseList(r.abilities),
       ));
 
   PartSpec bit(cat.Bit b) => mechanics.apply(PartSpec(
@@ -103,6 +106,7 @@ class BeybladeAdapter {
         aggression: b.aggression,
         unbalance: b.unbalance,
         orbitRadius: b.orbitRadius,
+        abilities: KeywordSpec.parseList(b.abilities),
       ));
 
   /// A catalog combo as a playable bey. Null for CX (separated) blades,

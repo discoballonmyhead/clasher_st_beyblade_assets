@@ -3,6 +3,7 @@ import '../model/part_spec.dart';
 import '../sim/events.dart';
 import '../sim/unit.dart';
 import '../stats/stat_sheet.dart';
+import 'abilities.dart';
 import 'keyword.dart';
 import 'keyword_spec.dart';
 
@@ -32,12 +33,17 @@ void registerBuiltinKeywords() {
       description: 'Makes the target burst sooner.');
   r.register('stat_mod', StatMod.new, description: 'Flat stat changes.');
   r.register('regen', Regen.new, description: 'Recovers HP over time.');
-  r.register('smash', Smash.new, description: 'The next hit deals extra damage.');
-  r.register('spin_steal', SpinSteal.new, description: 'Takes spin from the opponent.');
-  r.register('haste', Haste.new, description: 'Speeds up for a moment.');
-  r.register('jolt', Jolt.new, description: 'The next hit puts a status on the target.');
+  r.register('smash', Smash.new,
+      name: 'Smash', ability: true, description: 'The next hit deals extra damage.');
+  r.register('spin_steal', SpinSteal.new,
+      name: 'Spin steal', ability: true, description: 'Takes spin from the opponent.');
+  r.register('haste', Haste.new,
+      name: 'Haste', ability: true, description: 'Speeds up for a moment.');
+  r.register('jolt', Jolt.new,
+      name: 'Jolt', ability: true, description: 'The next hit stuns the target.');
   r.register('aura', Aura.new,
       description: 'Changes a stat of itself, nearby allies or nearby enemies.');
+  registerAbilities(r);
 }
 
 PartStat? _partStat(String name) {
@@ -328,7 +334,7 @@ class Smash extends ActiveKeyword {
 }
 
 /// Active. When an opponent is within `range` radii (default 3), takes
-/// `amount` spin (default 8) and keeps `keep` of it (default 0.7).
+/// `amount` spin (default 4) and keeps `keep` of it (default 0.7).
 class SpinSteal extends ActiveKeyword {
   SpinSteal(super.spec);
 
@@ -345,7 +351,7 @@ class SpinSteal extends ActiveKeyword {
   void cast(BattleContext ctx) {
     final o = ctx.nearestOpponent(unit);
     if (o == null) return;
-    final take = spec.number('amount', 8).clamp(0.0, o.spin);
+    final take = spec.number('amount', 4).clamp(0.0, o.spin);
     o.spin -= take;
     unit.spin = (unit.spin + take * spec.number('keep', 0.7)).clamp(0.0, unit.maxSpin);
   }

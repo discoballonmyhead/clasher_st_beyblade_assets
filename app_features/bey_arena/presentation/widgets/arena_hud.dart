@@ -129,7 +129,10 @@ class _UnitPanel extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = ArenaText.current;
     final threshold = controller.battle?.burstThreshold(unit) ?? 0.3;
-    final actives = unit.keywords.whereType<ActiveKeyword>().toList();
+    final actives = [
+      for (final k in unit.keywords)
+        if (k is ActiveKeyword || KeywordRegistry.instance.isAbility(k.id)) k,
+    ];
     return Opacity(
       opacity: unit.alive ? 1 : 0.45,
       child: Padding(
@@ -167,7 +170,7 @@ class _UnitPanel extends StatelessWidget {
                 for (final a in actives)
                   _Chip(
                     label: text.keywordLabel(a.id),
-                    fill: a.readiness,
+                    fill: a is ActiveKeyword ? a.readiness : 1,
                     color: color,
                   ),
                 for (final s in unit.statuses)

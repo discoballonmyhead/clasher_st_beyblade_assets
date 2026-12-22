@@ -15,6 +15,7 @@ import 'events.dart';
 import 'path_tools.dart';
 import 'resolver.dart';
 import 'unit.dart';
+import 'zones.dart';
 
 // =============================================================================
 // ONE ROUND
@@ -606,7 +607,54 @@ class ArenaBattle implements BattleContext {
           existing.remaining = math.max(existing.remaining, seconds);
       }
     }
-    emit(StatusApplied(_time, target, statusId, seconds));
+    // A zone or trail renews its status every step: log the first only.
+    if (existing == null) emit(StatusApplied(_time, target, statusId, seconds));
+  }
+
+  /// Patches on the floor right now.
+  final List<FloorZone> zones = [];
+  static const _maxZones = 60;
+
+  @override
+  void addZone(FloorZone z) {
+    if (zones.length >= _maxZones) zones.removeAt(0);
+    zones.add(z);
+  }
+
+  @override
+  bool isFree(Vec2 p, double radius) =>
+      stadium.onPlatform(p) &&
+      !stadium.barriers.any((b) => b.contains(p)) &&
+      !stadium.grid
+          .near(p, radius)
+          .any((i) => (stadium.colliders[i].closest(p) - p).length < radius);
+
+  void _tickZones(double dt) {
+    if (zones.isEmpty) return;
+    for (final z in zones) {
+      z.left -= dt;
+      final f = z.follow;
+      if (f != null) {
+        if (!f.alive) z.left = 0;
+        z.pos = f.pos;
+      }
+      if (z.left <= 0) continue;
+      for (final u in _units) {
+        if (!z.affects(u) || u.isIntangible) continue;
+        if (z.statusId != null) {
+          applyStatus(u, z.statusId!, z.statusSeconds, source: z.owner);
+        }
+        if (z.pull != 0 && u.xtremeTime <= 0) {
+          final d = z.pos - u.pos;
+          if (d.length > 1) u.vel = u.vel + d.normalized * (z.pull * dt);
+        }
+        if (z.spinPerSec > 0) u.spin = math.max(0, u.spin - z.spinPerSec * dt);
+        if (z.damagePerSec > 0) {
+          dealDamage(u, z.damagePerSec * dt, source: z.owner, cause: z.kind);
+        }
+      }
+    }
+    zones.removeWhere((z) => z.left <= 0);
   }
 
   @override
@@ -721,8 +769,9 @@ class ArenaBattle implements BattleContext {
       for (final k in u.keywords.toList()) {
         k.onTick(this, dt);
       }
-      _tickStatuses(u, dt);
+      if (u.alive) _tickStatuses(u, dt);
     }
+    _tickZones(dt);
     _handleDashInputs();
     for (final u in _units) {
       if (u.alive) _move(u, dt);
@@ -769,8 +818,10 @@ class ArenaBattle implements BattleContext {
   }
 
   void _tickStatuses(BeyUnit u, double dt) {
+    var burn = 0.0;
     for (final s in u.statuses) {
       s.remaining -= dt;
+      burn += s.def.damagePerSecPerStack * s.stacks * dt;
       if (s.def.regenPerSecPerStack > 0) {
         u.hp =
             math.min(u.maxHp, u.hp + s.def.regenPerSecPerStack * s.stacks * dt);
@@ -779,6 +830,7 @@ class ArenaBattle implements BattleContext {
     u.statuses.removeWhere((s) => s.remaining <= 0);
     final regen = u.stats[StatId.regenPerSec];
     if (regen > 0) u.hp = math.min(u.maxHp, u.hp + regen * dt);
+    if (burn > 0) dealDamage(u, burn, cause: 'burn');
   }
 
   void _handleDashInputs() {
@@ -1172,7 +1224,12 @@ class ArenaBattle implements BattleContext {
       } else if (vn < 0) {
         u.vel = u.vel - n * ((1 + e) * vn);
         if (-vn > 600) emit(WallHit(_time, u, -vn));
-        if (-vn > 200) _contactSpiral(u, config.spiral.onWall);
+        if (-vn > 200) {
+          _contactSpiral(u, config.spiral.onWall);
+          for (final k in u.keywords) {
+            k.onWall(this, n, -vn);
+          }
+        }
       }
     }
     if (stadium.obstructions.isNotEmpty) _obstructions(u);
@@ -1296,6 +1353,7 @@ class ArenaBattle implements BattleContext {
 
   void _pair(BeyUnit a, BeyUnit b) {
     if (!a.alive || !b.alive) return;
+    if (a.isIntangible || b.isIntangible) return;
     final d = b.pos - a.pos;
     final dist = d.length;
     final minD = a.radius + b.radius;
@@ -1424,6 +1482,11 @@ class ArenaBattle implements BattleContext {
     for (final k in [...att.keywords, ...def.keywords]) {
       k.onBeforeHit(h, this);
     }
+    for (final u in [att, def]) {
+      for (final s in u.statuses.toList()) {
+        s.def.beforeHit?.call(h, u, s, this);
+      }
+    }
     dmg = h.damage * (h.pierce ? 1 : 1 - _guard(def));
     final rec = h.recoil * (1 - _guard(att));
     def.hp -= dmg;
@@ -1496,6 +1559,11 @@ class ArenaBattle implements BattleContext {
 
   void _knockOut(BeyUnit u, KoReason reason, {BeyUnit? by}) {
     if (!u.alive) return;
+    if (reason != KoReason.time) {
+      for (final k in u.keywords.toList()) {
+        if (k.preventKnockOut(reason, this)) return;
+      }
+    }
     u.alive = false;
     u.ko = reason;
     if (reason == KoReason.burst) u.hp = math.min(u.hp, 0);

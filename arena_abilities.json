@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "about": "Abilities a part can have in the Bey Arena. Used by the data tool (dropdown and checks of the `abilities` column) and by the app (names, texts, usual numbers). Reaches are in bey widths from the middle, times in seconds, shares 0-1.",
+  "abilities": [
+    {"id": "harden", "name": "Harden", "for": ["blade", "bit"], "description": "Turns to steel when a bey comes close: heavy, hard to hurt and impossible to burst.", "params": {"cooldown": [9, 3, 60], "seconds": [2.5, 0.5, 10], "range": [4, 1, 15]}},
+    {"id": "bubble", "name": "Bubble", "for": ["blade", "ratchet"], "description": "A bubble that swallows one hit whole and flings the attacker away.", "params": {"cooldown": [12, 3, 60], "seconds": [4, 0.5, 15], "range": [6, 1, 15]}},
+    {"id": "spikes", "name": "Spikes", "for": ["blade", "ratchet"], "description": "Grows spikes: attackers take part of their own hit.", "params": {"cooldown": [9, 3, 60], "seconds": [3, 0.5, 10], "range": [5, 1, 15]}},
+    {"id": "anchor", "name": "Anchor", "for": ["bit", "ratchet"], "description": "Drops an anchor near the edge: too heavy to be thrown out.", "params": {"cooldown": [7, 2, 60], "seconds": [1.2, 0.3, 5], "edge": [0.72, 0.3, 0.95]}},
+    {"id": "second_wind", "name": "Second wind", "for": ["blade", "bit"], "description": "Once per round, spins back up when it is almost out of spin.", "params": {"at": [0.2, 0.05, 0.8], "spin": [0.2, 0.05, 1]}},
+    {"id": "undying", "name": "Undying", "for": ["blade", "ratchet"], "description": "Once per round, snaps back together instead of bursting.", "params": {"hp": [0.15, 0.01, 1], "seconds": [1, 0, 5]}},
+    {"id": "boomerang", "name": "Boomerang", "for": ["blade", "bit"], "description": "Once per round, flies back out of a pocket.", "params": {"cost": [0.15, 0, 0.9]}},
+    {"id": "shockwave", "name": "Shockwave", "for": ["blade", "bit"], "description": "Slams the floor and throws nearby beys away.", "params": {"cooldown": [9, 3, 60], "range": [4, 1, 12], "push": [1500, 200, 4000], "damage": [26, 0, 100]}},
+    {"id": "magnet", "name": "Magnet", "for": ["blade", "ratchet"], "description": "Drags the other bey in for a while.", "params": {"cooldown": [9, 3, 60], "seconds": [2, 0.3, 8], "range": [7, 1, 15], "pull": [4000, -15000, 15000]}},
+    {"id": "ghost", "name": "Ghost", "for": ["blade", "bit"], "description": "Turns to mist: the other bey goes straight through.", "params": {"cooldown": [8, 3, 60], "seconds": [1, 0.2, 4], "range": [4, 1, 12]}},
+    {"id": "giant", "name": "Giant", "for": ["blade"], "description": "Grows huge and heavy for a few seconds.", "params": {"cooldown": [13, 4, 60], "seconds": [3.5, 0.5, 12], "range": [6, 1, 15]}},
+    {"id": "shrink_ray", "name": "Shrink ray", "for": ["blade"], "description": "Makes the other bey tiny and light.", "params": {"cooldown": [13, 4, 60], "seconds": [3.5, 0.5, 12], "range": [6, 1, 15]}},
+    {"id": "frost_trail", "name": "Frost trail", "for": ["bit"], "description": "Leaves ice behind: beys on it slide out of control.", "params": {"every": [0.45, 0.15, 5], "life": [3, 0.5, 10], "size": [1.1, 0.4, 3], "seconds": [0.6, 0.1, 5]}},
+    {"id": "blaze_trail", "name": "Blaze trail", "for": ["bit"], "description": "Leaves fire behind: beys in it burn.", "params": {"every": [0.45, 0.15, 5], "life": [3, 0.5, 10], "size": [1.1, 0.4, 3], "seconds": [0.6, 0.1, 5], "damage": [10, 0, 60]}},
+    {"id": "tar_trail", "name": "Tar trail", "for": ["bit"], "description": "Leaves tar behind: beys in it get stuck.", "params": {"every": [0.45, 0.15, 5], "life": [3, 0.5, 10], "size": [1.1, 0.4, 3], "seconds": [0.6, 0.1, 5]}},
+    {"id": "blink", "name": "Blink", "for": ["blade", "bit"], "description": "Vanishes and strikes from behind.", "params": {"cooldown": [10, 3, 60], "range": [9, 3, 20], "speed": [1300, 300, 2600]}},
+    {"id": "pinball", "name": "Pinball", "for": ["bit", "ratchet"], "description": "Shoots off walls faster than it came and hits harder after.", "params": {"boost": [1.35, 1, 2.5], "seconds": [1.2, 0.2, 5]}},
+    {"id": "vampire", "name": "Vampire", "for": ["blade"], "description": "Its hits heal it.", "params": {"share": [0.3, 0.05, 1]}},
+    {"id": "berserk", "name": "Berserk", "for": ["blade"], "description": "The more hurt it is, the harder it hits.", "params": {"attack": [0.6, 0.05, 3]}},
+    {"id": "whirlpool", "name": "Whirlpool", "for": ["blade", "bit"], "description": "Opens a whirlpool that drags beys in and eats their spin.", "params": {"cooldown": [12, 3, 60], "seconds": [3, 0.5, 10], "size": [3.2, 1, 8], "pull": [3200, 0, 15000], "spin": [2, 0, 40], "range": [6, 1, 15]}},
+    {"id": "rail_rush", "name": "Rail rush", "for": ["bit"], "description": "Calls the rail and dashes along it.", "params": {"cooldown": [9, 3, 60]}},
+    {"id": "wildcard", "name": "Wildcard", "for": ["blade", "ratchet", "bit"], "description": "Nobody knows, not even the bey: a random ability each time.", "params": {"cooldown": [7, 3, 60], "range": [6, 1, 15]}},
+    {"id": "smash", "name": "Smash", "for": ["blade"], "description": "The next hit deals extra damage.", "params": {"cooldown": [7, 2, 60], "window": [2.5, 0.5, 10], "mult": [1.8, 1, 5]}},
+    {"id": "spin_steal", "name": "Spin steal", "for": ["blade"], "description": "Takes spin from the opponent.", "params": {"cooldown": [8, 2, 60], "range": [3, 1, 12], "amount": [4, 1, 60], "keep": [0.7, 0, 1]}},
+    {"id": "haste", "name": "Haste", "for": ["bit", "blade"], "description": "Speeds up for a moment.", "params": {"cooldown": [9, 3, 60], "seconds": [2.5, 0.3, 10]}},
+    {"id": "jolt", "name": "Jolt", "for": ["blade", "ratchet"], "description": "The next hit stuns the target.", "params": {"cooldown": [10, 3, 60], "window": [3, 0.5, 10], "seconds": [0.8, 0.1, 4]}}
+  ]
+}

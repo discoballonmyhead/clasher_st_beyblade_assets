@@ -496,6 +496,7 @@ class Blade extends BeybladePart {
     this.splitMode,
     this.splitTopDataId,
     this.splitBottomDataId,
+    this.abilities,
   });
 
   final BeybladeArchetype archetype;
@@ -529,6 +530,10 @@ class Blade extends BeybladePart {
   final String? splitTopDataId;
   final String? splitBottomDataId;
 
+  /// Bey Arena abilities (sheet `abilities`): ids with optional numbers, e.g.
+  /// `harden; magnet(seconds=3)`. `none` = no ability, blank = not filled in.
+  final String? abilities;
+
   @override
   List<Object?> get props => [
         ...baseProps,
@@ -544,6 +549,7 @@ class Blade extends BeybladePart {
         splitMode,
         splitTopDataId,
         splitBottomDataId,
+        abilities,
       ];
 }
 
@@ -577,6 +583,7 @@ class Ratchet extends BeybladePart {
     this.isSimple = false,
     this.unbalance,
     this.diameterMm,
+    this.abilities,
   });
 
   final int? protrusions;
@@ -593,6 +600,10 @@ class Ratchet extends BeybladePart {
   final double? unbalance;
   final double? diameterMm;
 
+  /// Bey Arena abilities (sheet `abilities`): ids with optional numbers, e.g.
+  /// `harden; magnet(seconds=3)`. `none` = no ability, blank = not filled in.
+  final String? abilities;
+
   @override
   List<Object?> get props => [
         ...baseProps,
@@ -601,7 +612,8 @@ class Ratchet extends BeybladePart {
         stats,
         isSimple,
         unbalance,
-        diameterMm
+        diameterMm,
+        abilities,
       ];
 }
 
@@ -640,6 +652,7 @@ class Bit extends BeybladePart {
     this.aggression,
     this.unbalance,
     this.orbitRadius,
+    this.abilities,
   });
 
   final String baseName;
@@ -668,6 +681,10 @@ class Bit extends BeybladePart {
   /// Where it settles in the bowl, 0 centre to 10 rail (sheet `orbitRadius`).
   final double? orbitRadius;
 
+  /// Bey Arena abilities (sheet `abilities`): ids with optional numbers, e.g.
+  /// `harden; magnet(seconds=3)`. `none` = no ability, blank = not filled in.
+  final String? abilities;
+
   @override
   List<Object?> get props => [
         ...baseProps,
@@ -682,6 +699,7 @@ class Bit extends BeybladePart {
         aggression,
         unbalance,
         orbitRadius,
+        abilities,
       ];
 }
 

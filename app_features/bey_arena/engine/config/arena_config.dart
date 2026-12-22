@@ -385,6 +385,7 @@ class ArenaConfig {
     this.mode = ArenaMode.simulation,
     this.spiral = const SpiralConfig(),
     this.game = const GameModeConfig(),
+    this.abilities = true,
   });
 
   final PartDefaults defaults;
@@ -409,6 +410,10 @@ class ArenaConfig {
   final SpiralConfig spiral;
   final GameModeConfig game;
 
+  /// False plays without the abilities (KeywordRegistry.isAbility): parts
+  /// and physics only.
+  final bool abilities;
+
   bool get isGame => mode == ArenaMode.game;
 
   static const standard = ArenaConfig();
@@ -427,6 +432,7 @@ class ArenaConfig {
     ArenaMode? mode,
     SpiralConfig? spiral,
     GameModeConfig? game,
+    bool? abilities,
   }) =>
       ArenaConfig(
         defaults: defaults ?? this.defaults,
@@ -442,5 +448,6 @@ class ArenaConfig {
         mode: mode ?? this.mode,
         spiral: spiral ?? this.spiral,
         game: game ?? this.game,
+        abilities: abilities ?? this.abilities,
       );
 }

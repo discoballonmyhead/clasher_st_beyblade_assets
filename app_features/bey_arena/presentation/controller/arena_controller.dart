@@ -13,7 +13,17 @@ import '../../engine/sim/stage_run.dart';
 import '../../engine/sim/unit.dart';
 import '../../engine/stadium/stadium.dart';
 
-enum FlashKind { hit, hitStrong, pierce, xtreme, burst, out, spawn }
+enum FlashKind { hit, hitStrong, pierce, xtreme, burst, out, spawn, wave }
+
+/// The name of an ability floating up from the bey that used it.
+class ArenaCallout {
+  ArenaCallout(this.unit, this.keywordId);
+  final BeyUnit unit;
+  final String keywordId;
+  static const life = 1.1;
+  double age = 0;
+  double get t => (age / life).clamp(0.0, 1.0);
+}
 
 /// A short visual effect at a point of the stadium (millimetres).
 class ArenaFlash {
@@ -36,6 +46,7 @@ class ArenaFlash {
   static double defaultLife(FlashKind k) => switch (k) {
         FlashKind.burst || FlashKind.out => 0.9,
         FlashKind.spawn => 0.6,
+        FlashKind.wave => 0.5,
         _ => 0.35,
       };
 }
@@ -169,6 +180,7 @@ class ArenaController extends ChangeNotifier {
   Duration? _last;
   final List<ArenaEvent> log = [];
   final List<ArenaFlash> flashes = [];
+  final List<ArenaCallout> callouts = [];
 
   /// What runs: an [ArenaMatch] or a [StageRun].
   MatchRunner get runner => _match;
@@ -454,6 +466,7 @@ class ArenaController extends ChangeNotifier {
     _collect(flashes: false);
     flashes.clear();
     debris.clear();
+    callouts.clear();
     _phase = ArenaPhase.over;
     notifyListeners();
   }
@@ -540,6 +553,11 @@ class ArenaController extends ChangeNotifier {
           final minion = unit.build.role == 'minion';
           _flash(unit.pos, burst ? FlashKind.burst : FlashKind.out, minion ? 1.0 : 2.5);
           if (burst && !minion) _burstApart(unit);
+        case AbilityCast(:final unit, :final keywordId):
+          callouts.removeWhere((c) => identical(c.unit, unit));
+          callouts.add(ArenaCallout(unit, keywordId));
+          if (keywordId == 'shockwave') _flash(unit.pos, FlashKind.wave, 4);
+          if (keywordId == 'blink') _flash(unit.pos, FlashKind.spawn, unit.radius / 22);
         case UnitSpawned(:final unit):
           _flash(unit.pos, FlashKind.spawn, unit.radius / 22);
         default:
@@ -549,7 +567,11 @@ class ArenaController extends ChangeNotifier {
   }
 
   bool _ageFlashes(double dt) {
-    if (flashes.isEmpty && debris.isEmpty) return false;
+    if (flashes.isEmpty && debris.isEmpty && callouts.isEmpty) return false;
+    for (final c in callouts) {
+      c.age += dt;
+    }
+    callouts.removeWhere((c) => c.age >= ArenaCallout.life);
     for (final f in flashes) {
       f.age += dt;
     }

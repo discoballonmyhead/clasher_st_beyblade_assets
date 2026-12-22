@@ -1,8 +1,10 @@
 import '../config/arena_config.dart';
 import '../core/rng.dart';
+import '../core/vec2.dart';
 import '../model/bey_build.dart';
 import '../sim/events.dart';
 import '../sim/unit.dart';
+import '../sim/zones.dart';
 import '../stadium/stadium.dart';
 import '../stats/stat_sheet.dart';
 import 'keyword_spec.dart';
@@ -43,6 +45,13 @@ abstract class BattleContext {
   /// Replaces [unit] by one new unit per build (a blade that comes apart
   /// into real parts). Each keeps the parent's HP share and spin.
   List<BeyUnit> splitInto(BeyUnit unit, List<BeyBuild> builds);
+
+  /// Puts a patch on the floor (ice, fire, a magnet field).
+  void addZone(FloorZone z);
+
+  /// True when a bey of [radius] fits at [p]: on the platform and clear of
+  /// walls and barriers.
+  bool isFree(Vec2 p, double radius);
 
   /// Adds a keyword to a unit mid-battle (mode keywords, skill effects).
   KeywordInstance? attachKeyword(BeyUnit unit, KeywordSpec spec);
@@ -122,6 +131,13 @@ abstract class KeywordInstance {
   void onBeforeHit(HitContext h, BattleContext ctx) {}
   void onAfterHit(HitContext h, BattleContext ctx) {}
   void onKnockedOut(BattleContext ctx) {}
+
+  /// The bey bounced off a wall at [speed] (mm/s into it).
+  void onWall(BattleContext ctx, Vec2 normal, double speed) {}
+
+  /// Return true to stay in the round. The keyword must fix the cause
+  /// itself (HP above 0 for a burst, back on the platform for a pocket).
+  bool preventKnockOut(KoReason reason, BattleContext ctx) => false;
 }
 
 /// A keyword the bey casts by itself whenever its cooldown is ready and
@@ -158,10 +174,24 @@ class KeywordRegistry {
   final Map<String, KeywordFactory> _factories = {};
   final Map<String, String> _descriptions = {};
 
-  void register(String id, KeywordFactory f, {String description = ''}) {
+  final Map<String, String> _names = {};
+  final Set<String> _abilities = {};
+
+  /// [ability]: one of the whacky ones, which a battle can switch off.
+  void register(String id, KeywordFactory f,
+      {String description = '', String? name, bool ability = false}) {
     _factories[id] = f;
     _descriptions[id] = description;
+    if (name != null) _names[id] = name;
+    ability ? _abilities.add(id) : _abilities.remove(id);
   }
+
+  bool isAbility(String id) => _abilities.contains(id);
+
+  Iterable<String> get abilityIds => _abilities;
+
+  /// The display name, or null when none was given.
+  String? nameOf(String id) => _names[id];
 
   bool has(String id) => _factories.containsKey(id);
 
