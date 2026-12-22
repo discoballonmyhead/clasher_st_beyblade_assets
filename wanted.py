@@ -18,6 +18,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+import beyblade_arena as ARENA
 import beyblade_schema as S
 
 # never asked from the public: ids, links between rows, bookkeeping, things only the data team sets
@@ -28,10 +29,12 @@ NEVER_ASK = {
     "linkedPartType", "linkedPartDataID", "legality", "sku", "region", "currency", "edition", "setCode",
     "cardNumber", "productType", "accessoryType", "subType", S.CREDITS, S.MODEL_3D, S.BLADER_IDS,
     "integratedRatchet", "requiresSimpleRatchet", "simpleRatchet", "twoStat", S.DYNAMIC_STAT,
+    # arena ratings and powers are a game decision; measured sizes may be asked (if the profile counts them)
+    *(ARENA.ALL_COLUMNS - {"diameterMm", "tipWidthMm", "tipShape", "contactPoints"}),
 }
 NUMERIC = {"mass", "attack", "defense", "stamina", "height", "dash", "burstRes", "heightMm", "protrusions", "itemCost",
-           "cardCount", "cost", "power", "battleEdge", "spinStrength"}
-UNITS = {"mass": "g", "heightMm": "mm"}
+           "cardCount", "cost", "power", "battleEdge", "spinStrength", "diameterMm", "tipWidthMm", "contactPoints"}
+UNITS = {"mass": "g", "heightMm": "mm", "diameterMm": "mm", "tipWidthMm": "mm"}
 DATES = {"releaseDate"}
 HINTS = {
     "mass": "Weight in grams, e.g. 34.6",

@@ -28,6 +28,8 @@ import os
 import re
 from collections import OrderedDict
 
+import beyblade_arena as ARENA
+
 HOBBY_NAME = "Beyblade"
 
 # Bookkeeping tabs written by missing_data_tool.py (never packaged as catalog data):
@@ -225,6 +227,8 @@ for _p in GENERATIONS["X"]["parts"].values():  # X parts with stats get all six,
 for _g, _gd in GENERATIONS.items():  # every part can have a description, a 3D model and credits (at the end)
     for _p in _gd["parts"].values():
         _p["columns"] = _p["columns"] + [c for c in ("description", MODEL_3D, CREDITS) if c not in _p["columns"]]
+for _k, _p in GENERATIONS["X"]["parts"].items():  # what the Bey Arena needs to know (beyblade_arena.py)
+    _p["columns"] = _p["columns"] + [c for c in ARENA.columns(_k) if c not in _p["columns"]]
 for _g, _gd in GENERATIONS.items():  # Excel refuses sheet names longer than 31 characters
     for _k, _p in _gd["parts"].items():
         assert len(f"Parts_{_g}_{_p['sheet']}") <= 31, (_g, _k)
@@ -430,7 +434,7 @@ def lists():
         ("manufacturer", MANUFACTURERS), ("hobbyName", HOBBIES), ("hobbyGeneration", GENERATION_NAMES), ("type", BEY_TYPES),
         ("spinDir", SPIN_DIRS), ("productType", PRODUCT_TYPES), ("accessoryType", ACCESSORY_TYPES),
         ("region", REGIONS), ("currency", CURRENCIES), ("rarity", TCG_RARITIES), ("cardType", TCG_CARD_TYPES),
-        ("yesNo", YES_NO),
+        ("yesNo", YES_NO), ("tipShape", ARENA.TIP_SHAPES), ("splitMode", ARENA.SPLIT_MODES),
     ])
 
 
@@ -439,7 +443,8 @@ DROPDOWNS = {"manufacturer": "manufacturer", "hobbyName": "hobbyName", "hobbyGen
              "movementStyle": "type", "spinDir": "spinDir", "productType": "productType",
              "accessoryType": "accessoryType", "region": "region", "currency": "currency",
              "rarity": "rarity", "cardType": "cardType", "incompleteData": "yesNo", "wbolegality": "yesNo",
-             "sequential": "yesNo", "simpleRatchet": "yesNo", "requiresSimpleRatchet": "yesNo"}
+             "sequential": "yesNo", "simpleRatchet": "yesNo", "requiresSimpleRatchet": "yesNo",
+             "tipShape": "tipShape", "splitMode": "splitMode"}
 
 
 # -----------------------------------------------------------------------------

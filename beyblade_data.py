@@ -31,6 +31,7 @@ from pathlib import Path
 import openpyxl
 from PIL import Image as PILImage
 
+import beyblade_arena as ARENA
 import beyblade_schema as S
 
 WEBP_QUALITY = 85
@@ -138,7 +139,7 @@ def drop_deleted(rows):
 # Id columns are text in the app (requiredString / String? fields); Excel hands back 65 or 65.0 for them.
 ID_FIELDS = {"dataID", "parentPartId", "productID", "parentProductId", "partDataID", "setID", "parentSetId",
              "parentCardId", "linkedPartDataID", "productId", "stockComboID", "bladerID",
-             *S.STOCK_COMBO_PART_COLUMNS}
+             *S.STOCK_COMBO_PART_COLUMNS, *ARENA.SPLIT_IDS}
 # Columns holding several ids ("BL1, BL2"): a JSON list of text ids in the package (empty -> null)
 ID_LIST_FIELDS = {S.BLADER_IDS}
 
@@ -173,6 +174,19 @@ def stat_values(row, where=""):
         if n:
             row["mass"] = float(n.group(1)) if "." in n.group(1) else int(n.group(1))
             _STAT_NOTES.append(f"{where}: mass {m!r} -> {row['mass']!r}")
+    return row
+
+
+def arena_values(sheet_key, row, where=""):
+    """The Bey Arena columns in their stored form ("45.2 mm" -> 45.2, "Flat" -> "flat"). Something the arena can't
+    read is left as typed (the catalog check reports it)."""
+    for c in ARENA.fields(sheet_key):
+        if c in row and c not in ARENA.SPLIT_IDS:
+            new, problem = ARENA.clean(sheet_key, c, row[c])
+            if problem is None:
+                if isinstance(row[c], str) and new is not None and str(new) != row[c].strip():
+                    _STAT_NOTES.append(f"{where}: {c} {row[c]!r} -> {new!r}")
+                row[c] = new
     return row
 
 
@@ -370,6 +384,7 @@ def process_image_sheet(ws, prefix, id_field, img_field, min_field, out_dir, bas
         id_lists(row)
         flags_01(row)
         stat_values(row, f"{ws.title} #{data_id}")
+        arena_values(prefix, row, f"{ws.title} #{data_id}")
         for f, m, tag in pairs[1:]:
             for col, kind in ((f, "full"), (m, "min")):
                 hit = encoded.get((i, tag + kind))
