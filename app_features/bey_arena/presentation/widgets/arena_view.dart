@@ -158,7 +158,8 @@ class _ArenaViewState extends State<ArenaView>
                   for (final d in c.debris) _piece(d, tf, c),
                   Positioned.fill(
                     child: IgnorePointer(
-                        child: CustomPaint(painter: AbilityPainter(c, tf, widget.palette))),
+                        child: CustomPaint(painter: AbilityPainter(c, tf, widget.palette,
+                            fontFamily: DefaultTextStyle.of(context).style.fontFamily))),
                   ),
                 ],
               ),
@@ -629,10 +630,23 @@ class _FxPainter extends CustomPainter {
 
   /// Patches on the floor: ice, fire, tar, whirlpools and magnet fields.
   void _zones(Canvas canvas) {
-    for (final z in c.battle?.zones ?? const <FloorZone>[]) {
+    final zones = c.battle?.zones ?? const <FloorZone>[];
+    if (zones.isEmpty) return;
+    // They lie on the floor: nothing outside the platform.
+    final floor = Path();
+    final outline = c.stadium.platform.points;
+    for (var i = 0; i < outline.length; i++) {
+      final o = tf.toPx(outline[i]);
+      i == 0 ? floor.moveTo(o.dx, o.dy) : floor.lineTo(o.dx, o.dy);
+    }
+    canvas.save();
+    canvas.clipPath(floor..close());
+    for (final z in zones) {
       final p = tf.toPx(z.pos);
       final r = z.radius * tf.scale;
-      final fade = math.min(1.0, z.share * 3);
+      // A big field is only a tint.
+      final big = z.kind == 'magnet' ? 0.4 : 1.0;
+      final fade = math.min(1.0, z.share * 3) * big;
       final color = switch (z.kind) {
         'frost' => const Color(0xFF9BE7FF),
         'blaze' => const Color(0xFFFF7A2F),
@@ -679,6 +693,7 @@ class _FxPainter extends CustomPainter {
           }
       }
     }
+    canvas.restore();
   }
 
   @override
@@ -688,7 +703,9 @@ class _FxPainter extends CustomPainter {
 /// Over the beys: what their statuses look like, and the names of the
 /// abilities they use.
 class AbilityPainter extends CustomPainter {
-  AbilityPainter(this.c, this.tf, this.palette);
+  AbilityPainter(this.c, this.tf, this.palette, {this.fontFamily});
+
+  final String? fontFamily;
 
   final ArenaController c;
   final ArenaTransform tf;
@@ -715,6 +732,7 @@ class AbilityPainter extends CustomPainter {
           text: ArenaText.current.keywordLabel(o.keywordId).toUpperCase(),
           style: TextStyle(
             fontSize: (15 * tf.scale).clamp(10.0, 17.0),
+            fontFamily: fontFamily,
             fontWeight: FontWeight.w900,
             letterSpacing: 0.8,
             color: Color.lerp(palette.side(o.unit.side), Colors.white, 0.55)!

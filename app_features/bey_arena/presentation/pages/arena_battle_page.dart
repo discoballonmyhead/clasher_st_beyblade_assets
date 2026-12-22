@@ -6,6 +6,7 @@ import '../../data/arena_effects.dart';
 import '../../di/bey_arena_dependencies.dart';
 import '../../engine/config/arena_config.dart';
 import '../../engine/model/bey_build.dart';
+import '../../engine/sim/events.dart';
 import '../../engine/sim/stage_run.dart';
 import '../../engine/stadium/stadium.dart';
 import '../../ui/arena_ui.dart';
@@ -229,8 +230,12 @@ class _ArenaBattlePageState extends State<ArenaBattlePage> {
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(children: [
-                            hudA,
-                            const Spacer(),
+                            // Small phones and split beys: the panel scrolls,
+                            // the X-Dash stays under the thumb.
+                            Expanded(child: Align(
+                                    alignment: Alignment.topCenter,
+                                    child: SingleChildScrollView(child: hudA))),
+                            const SizedBox(height: 8),
                             dash,
                           ]),
                         ),
@@ -242,7 +247,10 @@ class _ArenaBattlePageState extends State<ArenaBattlePage> {
                       SizedBox(
                           width: hudW,
                           child: Padding(
-                              padding: const EdgeInsets.all(12), child: hudB)),
+                              padding: const EdgeInsets.all(12),
+                              child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: SingleChildScrollView(child: hudB)))),
                     ])
                   : Column(children: [
                       Padding(padding: const EdgeInsets.all(10), child: hudB),
@@ -322,6 +330,15 @@ class _Result extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = ArenaText.current;
     final w = controller.winnerSide;
+    // Who won each round, and how.
+    final rounds = <(int, bool, KoReason?)>[];
+    KoReason? last;
+    for (final e in controller.log) {
+      if (e is KnockedOut) last = e.reason;
+      if (e is RoundEnded && e.winnerSide != null) {
+        rounds.add((e.round, e.winnerSide == 0, last));
+      }
+    }
     final title = controller.stage != null
         ? (w == 0 ? text.stageCleared : text.stageFailed)
         : (w == null ? text.draw : (w == 0 ? text.youWin : text.youLose));
@@ -329,7 +346,7 @@ class _Result extends StatelessWidget {
       color: Colors.black54,
       child: Center(
         child: Card(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(title,
@@ -337,6 +354,11 @@ class _Result extends StatelessWidget {
                       .textTheme
                       .headlineSmall
                       ?.copyWith(fontWeight: FontWeight.w900)),
+              if (controller.stage == null && rounds.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final (n, won, reason) in rounds)
+                  Text(text.roundLine(n, won, reason)),
+              ],
               if (rewards case final lines? when lines.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 ConstrainedBox(

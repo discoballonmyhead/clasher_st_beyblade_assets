@@ -6,6 +6,7 @@ import '../../di/bey_arena_dependencies.dart';
 import '../../engine/config/arena_config.dart';
 import '../../engine/model/bey_build.dart';
 import '../../engine/sim/battle.dart';
+import '../../engine/sim/odds.dart';
 import '../../ui/arena_ui.dart';
 import '../arena_text.dart';
 import '../controller/arena_controller.dart';
@@ -14,11 +15,15 @@ import '../widgets/arena_panels.dart';
 import '../widgets/arena_view.dart';
 import '../widgets/bey_picker.dart';
 import '../widgets/game_slow_overlay.dart';
+import '../widgets/how_to_play.dart';
 import '../widgets/launch_minigame.dart';
+import '../widgets/odds_panel.dart';
+import '../widgets/stadium_picker.dart';
 
-/// Portrait tool for testing beys, mechanics and balance: pick teams, a
-/// stadium and a seed; play, step, change speed or skip to the end; read
-/// the log and each bey's resolved numbers. Wide screens get two columns.
+/// Tests beys, mechanics and balance: pick teams, a stadium and a seed;
+/// play, step, change speed or skip to the end; play hundreds of matches for
+/// the odds; read the log and each bey's resolved numbers. The arena stays
+/// in view, the rest is in tabs; wide screens get two columns.
 class ArenaSimulatorPage extends StatefulWidget {
   const ArenaSimulatorPage({super.key});
 
@@ -38,6 +43,11 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
 
   /// v5: game mode (time slow, drawn paths, auras) instead of simulation.
   bool _game = false;
+
+  /// The whacky abilities, off for a plain test of the parts.
+  bool _abilities = true;
+
+  int _tab = 0;
   static const _cpuAuras = ['slow_opponent', 'stun_opponent', 'haste_self'];
   ArenaController? _controller;
   ArenaEffects? _effects;
@@ -71,10 +81,7 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
         ].whereType<BeyBuild>().toList();
       }
       if (presets.isEmpty) {
-        setState(() {
-          _loading = false;
-          _message = ArenaText.current.noParts;
-        });
+        _message = ArenaText.current.noParts;
         return;
       }
       final half = math.min(3, (presets.length / 2).ceil());
@@ -83,13 +90,37 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
       if (_b.isEmpty) _b = [presets.first];
       await _apply();
     } catch (e) {
-      setState(() => _message = '$e');
+      _message = '$e';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _apply() async {
+  ArenaConfig get _config => Arena.config.copyWith(
+      mode: _game ? ArenaMode.game : ArenaMode.simulation,
+      abilities: _abilities);
+
+  Map<int, LaunchInput> get _launch => {
+        if (_rpmA != null) 0: LaunchInput(rpm: _rpmA!),
+        if (_rpmB != null) 1: LaunchInput(rpm: _rpmB!),
+      };
+
+  /// The odds of what is picked now, or null with an empty team.
+  Future<MatchOdds?> _odds(int matches) async {
+    if (_a.isEmpty || _b.isEmpty) return null;
+    return MatchOdds(
+      config: _config,
+      stadium: await Arena.stadiums.load(_stadiumId),
+      teamA: _a,
+      teamB: _b,
+      matches: matches,
+      seed: _seed,
+      fixedLaunch: _launch,
+      auraLoadout: const {0: _cpuAuras, 1: _cpuAuras},
+    );
+  }
+
+  Future<void> _apply({bool play = false}) async {
     if (_a.isEmpty || _b.isEmpty) {
       setState(() => _message = ArenaText.current.needBeys);
       return;
@@ -97,21 +128,20 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
     final stadium = await Arena.stadiums.load(_stadiumId);
     if (!mounted) return;
     final ai = {if (_aiA) 0, 1};
-    final launch = <int, LaunchInput>{
-      if (_rpmA != null) 0: LaunchInput(rpm: _rpmA!),
-      if (_rpmB != null) 1: LaunchInput(rpm: _rpmB!),
-    };
+    final launch = _launch;
     final effects = await Arena.effects();
     if (!mounted) return;
     final old = _controller;
-    if (old != null && identical(old.stadium, stadium) && old.isGame == _game) {
+    if (old != null &&
+        identical(old.stadium, stadium) &&
+        old.isGame == _game &&
+        old.config.abilities == _abilities) {
       old.restart(
           seed: _seed, teamA: _a, teamB: _b, aiSides: ai, fixedLaunch: launch);
     } else {
       old?.dispose();
       _controller = ArenaController(
-        config: Arena.config
-            .copyWith(mode: _game ? ArenaMode.game : ArenaMode.simulation),
+        config: _config,
         stadium: stadium,
         teamA: _a,
         teamB: _b,
@@ -122,6 +152,7 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
       )..effectLife = effects.lifeOf;
     }
     _effects = effects;
+    if (play) _controller?.play();
     setState(() => _message = null);
   }
 
@@ -154,20 +185,27 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
           onChanged: (t) => setState(() => _b = t),
         ),
         const SizedBox(height: 10),
+        StadiumPicker(
+          stadiums: _stadiums,
+          value: _stadiumId,
+          onChanged: (v) {
+            setState(() => _stadiumId = v ?? _stadiumId);
+            _apply();
+          },
+        ),
+        const SizedBox(height: 4),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(text.abilitiesOn),
+          subtitle: Text(text.abilitiesHint),
+          value: _abilities,
+          onChanged: (v) => setState(() => _abilities = v),
+        ),
         Wrap(
           spacing: 12,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (_stadiums.length > 1)
-              DropdownButton<String>(
-                value: _stadiumId,
-                items: [
-                  for (final s in _stadiums)
-                    DropdownMenuItem(value: s.id, child: Text(s.name))
-                ],
-                onChanged: (v) => setState(() => _stadiumId = v ?? _stadiumId),
-              ),
             SizedBox(
               width: 140,
               child: TextField(
@@ -214,7 +252,7 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
               onChanged: (v) => setState(() => _rpmB = v),
             ),
             FilledButton.icon(
-              onPressed: _apply,
+              onPressed: () => _apply(play: true),
               icon: const Icon(Icons.restart_alt),
               label: Text(text.start),
             ),
@@ -274,7 +312,13 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
     final text = ArenaText.current;
     final c = _controller;
     return Scaffold(
-      appBar: AppBar(title: Text(text.simulator)),
+      appBar: AppBar(title: Text(text.simulator), actions: [
+        IconButton(
+          tooltip: text.howToPlay,
+          icon: const Icon(Icons.help_outline),
+          onPressed: () => showHowToPlay(context),
+        ),
+      ]),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -306,24 +350,42 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
                             const SizedBox(width: 16),
                             Expanded(child: SideHud(controller: c, side: 1)),
                           ]);
-                final tabs = c == null
-                    ? const SizedBox.shrink()
-                    : DefaultTabController(
-                        length: 2,
-                        child: Column(children: [
-                          TabBar(tabs: [
-                            Tab(text: text.log),
-                            Tab(text: text.stats)
-                          ]),
-                          Expanded(
-                            child: TabBarView(children: [
-                              ArenaEventLog(controller: c),
-                              ArenaStatsPanel(
-                                  config: c.config, teams: [c.teamA, c.teamB]),
-                            ]),
-                          ),
-                        ]),
-                      );
+                final labels = [text.setup, text.odds, text.log, text.stats];
+                final chips = SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (var i = 0; i < labels.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(labels[i]),
+                          selected: _tab == i,
+                          onSelected: (_) => setState(() => _tab = i),
+                        ),
+                      ),
+                  ]),
+                );
+                // Setup and odds take the height they need; the log and
+                // the numbers scroll on their own.
+                Widget tab({required bool fill}) {
+                  final own = _tab < 2 || c == null;
+                  final Widget child = _tab == 1
+                      ? OddsPanel(start: _odds)
+                      : _tab == 0 || c == null
+                          ? _setup(context)
+                          : _tab == 2
+                              ? ArenaEventLog(controller: c)
+                              : ArenaStatsPanel(
+                                  config: c.config, teams: [c.teamA, c.teamB]);
+                  if (fill) {
+                    return own
+                        ? SingleChildScrollView(
+                            padding: const EdgeInsets.all(12), child: child)
+                        : child;
+                  }
+                  return own ? child : SizedBox(height: 360, child: child);
+                }
+
                 final message = _message == null
                     ? const SizedBox.shrink()
                     : Padding(
@@ -346,7 +408,8 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
                               ConstrainedBox(
                                 constraints: BoxConstraints(
                                     maxWidth:
-                                        math.min(720, box.maxHeight - 120)),
+                                        math.max(
+                                        200.0, math.min(720.0, box.maxHeight - 120))),
                                 child: arena,
                               ),
                               const SizedBox(height: 8),
@@ -356,30 +419,38 @@ class _ArenaSimulatorPageState extends State<ArenaSimulatorPage> {
                         ),
                         SizedBox(
                           width: 380,
-                          child: Column(children: [
-                            Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: _setup(context)),
-                            message,
-                            Expanded(child: tabs),
-                          ]),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                                    child: chips),
+                                message,
+                                Expanded(child: tab(fill: true)),
+                              ]),
                         ),
                       ]);
                 }
                 return ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
-                    _setup(context),
-                    message,
+                    Center(
+                      child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                              maxWidth: math.max(
+                                  200, math.min(600, box.maxHeight * 0.75))),
+                          child: arena),
+                    ),
                     const SizedBox(height: 8),
                     if (c != null) _controls(c),
                     const SizedBox(height: 8),
-                    ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 600),
-                        child: arena),
-                    const SizedBox(height: 8),
                     huds,
-                    SizedBox(height: 360, child: tabs),
+                    message,
+                    const SizedBox(height: 8),
+                    chips,
+                    const SizedBox(height: 12),
+                    tab(fill: false),
                   ],
                 );
               }),

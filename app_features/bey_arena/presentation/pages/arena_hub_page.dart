@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
 
 import '../../data/arena_profile_store.dart';
+import '../../data/stadium_repository.dart';
 import '../../di/bey_arena_dependencies.dart';
 import '../../engine/config/arena_config.dart';
 import '../../engine/model/bey_build.dart';
@@ -14,11 +15,14 @@ import '../arena_text.dart';
 import '../controller/arena_progress.dart';
 import '../widgets/arena_view.dart';
 import '../widgets/bey_picker.dart';
+import '../widgets/how_to_play.dart';
 import '../widgets/progress_widgets.dart';
+import '../widgets/stadium_picker.dart';
 import 'arena_battle_page.dart';
 
-/// Arena home: progress, your team, battle, roster, shop, summon, and the
-/// free team (any parts, no rewards) with the simulator.
+/// The game's home: progress, your team, battle, stages, roster, shop,
+/// summon, and the free team (any parts, no rewards). The simulator is its
+/// own entry in the host app's menu (BeyArenaRoutes.simulator).
 class ArenaHubPage extends StatefulWidget {
   const ArenaHubPage({super.key});
 
@@ -30,6 +34,15 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
   static const _teamId = 'default';
   List<BeyBuild> _team = [];
   bool _loading = true;
+  List<StadiumInfo> _stadiums = [];
+
+  /// The stadium to battle in (null = a random one), kept while the app runs.
+  static String? _stadiumId;
+
+  String _pickStadium(math.Random rng) {
+    if (_stadiums.any((s) => s.id == _stadiumId)) return _stadiumId!;
+    return _stadiums.isEmpty ? 'standard' : _stadiums[rng.nextInt(_stadiums.length)].id;
+  }
 
   @override
   void initState() {
@@ -40,6 +53,7 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
 
   Future<void> _load() async {
     try {
+      _stadiums = await Arena.stadiums.list();
       final saved = (await Arena.profile.teams()).where((t) => t.id == _teamId).firstOrNull;
       if (saved != null) {
         final beys = <BeyBuild>[];
@@ -83,14 +97,13 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
       for (var i = 0; i < math.max(1, _team.length); i++) randomBey(rng, blades, ratchets, bits, 'cpu-$i'),
     ].whereType<BeyBuild>().toList();
     if (!mounted || _team.isEmpty || opponents.isEmpty) return;
-    final stadiums = await Arena.stadiums.list();
     if (!mounted) return;
     context.push(
       BeyArenaRoutes.battle,
       extra: BattleSetup(
         teamA: _team,
         teamB: opponents,
-        stadiumId: stadiums.isEmpty ? 'standard' : stadiums[rng.nextInt(stadiums.length)].id,
+        stadiumId: _pickStadium(rng),
       ),
     );
   }
@@ -106,14 +119,13 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
     final rng = math.Random();
     final opponents = p.opponents(rng, team.length);
     if (opponents.isEmpty) return;
-    final stadiums = await Arena.stadiums.list();
     if (!mounted) return;
     context.push(
       BeyArenaRoutes.battle,
       extra: BattleSetup(
         teamA: team,
         teamB: opponents,
-        stadiumId: stadiums.isEmpty ? 'standard' : stadiums[rng.nextInt(stadiums.length)].id,
+        stadiumId: _pickStadium(rng),
         mode: p.profile.gameMode ? ArenaMode.game : ArenaMode.simulation,
         auras: p.config.auras.list,
         auraLoadout: {...p.auraLoadout, 1: ArenaProgress.cpuAuras},
@@ -224,6 +236,16 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
         ),
       ),
       const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: StadiumPicker(
+          stadiums: _stadiums,
+          value: _stadiumId,
+          allowRandom: true,
+          onChanged: (v) => setState(() => _stadiumId = v),
+        ),
+      ),
+      const SizedBox(height: 12),
       _EntryCard(
         icon: Icons.sports_mma_outlined,
         title: text.battle,
@@ -280,7 +302,13 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
   Widget build(BuildContext context) {
     final text = ArenaText.current;
     return Scaffold(
-      appBar: AppBar(title: Text(text.title)),
+      appBar: AppBar(title: Text(text.title), actions: [
+        IconButton(
+          tooltip: text.howToPlay,
+          icon: const Icon(Icons.help_outline),
+          onPressed: () => showHowToPlay(context),
+        ),
+      ]),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -294,7 +322,11 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
                         listenable: Arena.progress,
                         builder: (context, _) {
                           final p = Arena.progress;
-                          if (p.isReady) return Column(children: _progressSection(context, p));
+                          if (p.isReady) {
+                            return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: _progressSection(context, p));
+                          }
                           if (p.error != null) {
                             return ListTile(
                               title: Text(text.loadFailed),
@@ -334,13 +366,6 @@ class _ArenaHubPageState extends State<ArenaHubPage> {
                         title: text.quickBattle,
                         subtitle: text.quickBattleSub,
                         onTap: _team.isEmpty ? null : _quickBattle,
-                      ),
-                      const SizedBox(height: 12),
-                      _EntryCard(
-                        icon: Icons.science_outlined,
-                        title: text.simulator,
-                        subtitle: text.simulatorSub,
-                        onTap: () => context.push(BeyArenaRoutes.simulator),
                       ),
                     ],
                   ),

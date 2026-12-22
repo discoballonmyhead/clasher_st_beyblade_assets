@@ -5,6 +5,7 @@ import '../../engine/sim/resolver.dart';
 import '../../engine/stats/stat_sheet.dart';
 import '../../ui/arena_ui.dart';
 import '../arena_text.dart';
+import 'ability_list.dart';
 import '../controller/arena_controller.dart';
 
 /// The event log, newest at the bottom.
@@ -109,6 +110,8 @@ class ArenaStatsPanel extends StatelessWidget {
                             '${text.keywords}: ${r.keywords.map((k) => text.keywordLabel(k.id)).toSet().join(', ')}',
                             style: const TextStyle(fontSize: 12)),
                       ],
+                      const SizedBox(height: 6),
+                      AbilityList(parts: b.parts),
                       if (r.filledIn.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(

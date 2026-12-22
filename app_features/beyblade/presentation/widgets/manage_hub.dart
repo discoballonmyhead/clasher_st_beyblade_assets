@@ -1,6 +1,7 @@
 import 'package:clasher_st/core/constants/trc_constant_tokens.dart';
 import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:clasher_st/core/ui/ui_hub.dart';
+import 'package:clasher_st/features/bey_arena/routes/bey_arena_routes.dart';
 import 'package:clasher_st/features/bey_testing/bt_routes/bey_test_routes.dart';
 import 'package:clasher_st/features/beyblade/b_routes/beyblade_routes.dart';
 import 'package:clasher_st/features/store_tracker/route_build/store_tracker_routes.dart';
@@ -73,6 +74,25 @@ class BeybladeManageHub extends StatelessWidget {
                   TrTokens.testingCardTitle.tr,
                   TrTokens.testingCardSub.tr,
                   BeyTestRoutes.home),
+            ]),
+        HubGroup(
+            title: 'Bey Arena',
+            showIcon: false,
+            items: [
+              item(
+                  'arena',
+                  Icons.stadium_outlined,
+                  0xFFE0453A,
+                  'Game',
+                  'Launch, battle, level up and clear stages',
+                  BeyArenaRoutes.hub),
+              item(
+                  'arena_simulator',
+                  Icons.science_outlined,
+                  0xFF2AA8C4,
+                  'Simulator',
+                  'Any beys, any stadium: watch, step, see the odds',
+                  BeyArenaRoutes.simulator),
             ]),
         HubGroup(
             title: 'Explore',

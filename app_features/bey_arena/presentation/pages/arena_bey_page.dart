@@ -3,6 +3,7 @@ import '../../progression/bey_arena_progression.dart';
 import '../../ui/arena_ui.dart';
 import '../arena_text.dart';
 import '../controller/arena_progress.dart';
+import '../widgets/ability_list.dart';
 import '../widgets/progress_widgets.dart';
 
 /// One owned bey: level, mastery, spirits, parts, modes and skill tree.
@@ -92,6 +93,12 @@ class _Header extends StatelessWidget {
           ]),
           const SizedBox(height: 12),
           BeyXpBar(progress: progress, bey: bey),
+          const SizedBox(height: 12),
+          AbilityList(parts: [
+            blade,
+            for (final p in [progress.part(bey.ratchetId), progress.part(bey.bitId)])
+              if (p != null) p,
+          ]),
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,

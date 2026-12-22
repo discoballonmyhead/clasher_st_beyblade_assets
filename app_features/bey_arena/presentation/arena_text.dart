@@ -76,9 +76,9 @@ class ArenaText {
   String get skillPoints => 'Skill points';
   String get needTeam => 'Pick your team first';
   // v5: modes, time slow, auras
-  String get modeSimulation => 'Simulation';
-  String get modeGame => 'Game';
-  String get modeLabel => 'Battle mode';
+  String get modeSimulation => 'Classic';
+  String get modeGame => 'Time slow';
+  String get modeLabel => 'Battle style';
   String get modeGameHint =>
       'X-Dash slows time: draw your path and fire auras.';
   String get timeSlow => 'TIME SLOW';
@@ -312,6 +312,57 @@ class ArenaText {
 
   String statusLabel(String id) => StatusRegistry.instance[id]?.name ?? id;
 
+  String get stadiumRandom => 'Surprise me';
+  String get stadiumRandomHint => 'A different stadium every battle.';
+  String get howToPlay => 'How to play';
+  List<(String, String)> get rules => const [
+        (
+          'The platform',
+          'The floor slants down to a concave middle from every side, so beys '
+              'always fall back in. Each stadium has its own shape.'
+        ),
+        (
+          'The rail',
+          'It lies on top of the platform. A fast bey can catch it and dash '
+              'along it; where the rail bends in, the bey is thrown at the '
+              'middle and its hit counts far more.'
+        ),
+        (
+          'The boundary and the pockets',
+          'Walls close the platform, except where a pocket is attached. '
+              'Knock the other bey into one.'
+        ),
+        (
+          'Launch',
+          'Tap where to drop your bey, then swipe on GO. A faster swipe is a '
+              'faster launch.'
+        ),
+        (
+          'X-Dash',
+          'The ring fills up over time and with every hit. Press it (or the '
+              'space bar) to dash for the rail. In the Time slow style it '
+              'slows time instead: draw your path and fire auras.'
+        ),
+      ];
+  String get finishesTitle => 'Ways to win a round';
+  String finishHelp(KoReason r) => switch (r) {
+        KoReason.burst => 'The other bey comes apart: out of HP, or a hard hit below the yellow mark.',
+        KoReason.spin => 'It stops spinning before yours.',
+        KoReason.over => 'It falls into an Over pocket.',
+        KoReason.xtreme => 'It falls into the Xtreme pocket.',
+        KoReason.time => 'Time is up.',
+      };
+  String roundLine(int round, bool won, KoReason? r) =>
+      '${this.round(round)}: ${won ? you : opponent}${r == null ? '' : ' - ${finish(r)}'}';
+  String get odds => 'Odds';
+  String get setup => 'Setup';
+  String oddsRun(int n) => 'Play $n matches';
+  String get oddsStop => 'Stop';
+  String get oddsHint =>
+      'Plays the match again and again with new luck and counts who wins.';
+  String oddsDone(int done, int of) => '$done of $of matches';
+  String oddsRound(double s) => 'A round lasts ${s.toStringAsFixed(1)} s on average.';
+  String wins(int percent) => '$percent% wins';
   String get abilities => 'Abilities';
   String get abilitiesOn => 'Whacky abilities';
   String get abilitiesHint => 'Off: parts and physics only.';
