@@ -13,7 +13,7 @@ import 'package:clasher_st/features/beyblade/domain/repositories/beyblade_data_r
 import 'package:clasher_st/features/beyblade/presentation/cubit/asset_download_cubit/asset_download_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/asset_download_cubit/asset_download_state.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
@@ -150,7 +150,8 @@ class ImagePackOfferSheet extends StatefulWidget {
       useSafeArea: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 720),
-      builder: (_) => ImagePackOfferSheet._(onboarding: onboarding),
+      builder: (_) =>
+          SafeArea(child: ImagePackOfferSheet._(onboarding: onboarding)),
     );
   }
 
@@ -194,87 +195,85 @@ class _ImagePackOfferSheetState extends State<ImagePackOfferSheet> {
     final rc = ResponsiveProvider.config(context);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
 
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: BlocBuilder<AssetDownloadCubit, AssetDownloadState>(
-          bloc: _cubit,
-          builder: (context, state) => ValueListenableBuilder<Set<String>>(
-            valueListenable: ImagePacks.downloaded,
-            builder: (context, downloaded, _) =>
-                ValueListenableBuilder<List<String>>(
-              valueListenable: ImagePacks.queue,
-              builder: (context, queue, _) {
-                final anyActive =
-                    _active.contains(state.phase) || queue.isNotEmpty;
-                return Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      rc.horizontalPadding, 0, rc.horizontalPadding, rc.md),
-                  child: FutureBuilder<List<String>>(
-                    future: _generations,
-                    builder: (context, snap) {
-                      final loading =
-                          snap.connectionState != ConnectionState.done;
-                      final gens = snap.data ?? const <String>[];
-                      final missing =
-                          gens.where((g) => !downloaded.contains(g)).toList();
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          HoloSectionLabel(
-                            title: TrTokens.imgPackHead.tr,
-                            info: InfoChip(
-                              title: TrTokens.imgPackInfoHead.tr,
-                              popupIcon: Icons.photo_library_outlined,
-                              details: TrTokens.imgPackInfo.tr,
-                            ),
-                            alignInfoEnd: true,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: BlocBuilder<AssetDownloadCubit, AssetDownloadState>(
+        bloc: _cubit,
+        builder: (context, state) => ValueListenableBuilder<Set<String>>(
+          valueListenable: ImagePacks.downloaded,
+          builder: (context, downloaded, _) =>
+              ValueListenableBuilder<List<String>>(
+            valueListenable: ImagePacks.queue,
+            builder: (context, queue, _) {
+              final anyActive =
+                  _active.contains(state.phase) || queue.isNotEmpty;
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                    rc.horizontalPadding, 0, rc.horizontalPadding, rc.md),
+                child: FutureBuilder<List<String>>(
+                  future: _generations,
+                  builder: (context, snap) {
+                    final loading =
+                        snap.connectionState != ConnectionState.done;
+                    final gens = snap.data ?? const <String>[];
+                    final missing =
+                        gens.where((g) => !downloaded.contains(g)).toList();
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        HoloSectionLabel(
+                          title: TrTokens.imgPackHead.tr,
+                          info: InfoChip(
+                            title: TrTokens.imgPackInfoHead.tr,
+                            popupIcon: Icons.photo_library_outlined,
+                            details: TrTokens.imgPackInfo.tr,
                           ),
-                          SizedBox(height: rc.sm),
-                          Text(
-                            widget.onboarding
-                                ? TrTokens.imgPackIntroOnboarding.tr
-                                : TrTokens.imgPackIntroSettings.tr,
-                            style: TextStyle(
-                                fontSize: rc.body, color: cs.onSurfaceVariant),
-                          ),
-                          SizedBox(height: rc.md),
-                          Flexible(
-                            child: loading
-                                ? const Padding(
-                                    padding: EdgeInsets.all(24),
-                                    child: Center(child: BeybladeSpinner()),
-                                  )
-                                : gens.isEmpty
-                                    ? Text(TrTokens.imgPackNoCatalog.tr,
-                                        style: TextStyle(
-                                            color: cs.onSurfaceVariant))
-                                    : _PackGrid(
-                                        generations: gens,
-                                        state: state,
-                                        downloaded: downloaded,
-                                        queue: queue,
-                                      ),
-                          ),
-                          SizedBox(height: rc.lg),
-                          _Buttons(
-                            onboarding: widget.onboarding,
-                            anyActive: anyActive,
-                            queue: queue,
-                            missing: missing,
-                            allDone:
-                                !loading && gens.isNotEmpty && missing.isEmpty,
-                            onDownloadAll: () =>
-                                unawaited(ImagePacks.downloadAll(gens)),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+                          alignInfoEnd: true,
+                        ),
+                        SizedBox(height: rc.sm),
+                        Text(
+                          widget.onboarding
+                              ? TrTokens.imgPackIntroOnboarding.tr
+                              : TrTokens.imgPackIntroSettings.tr,
+                          style: TextStyle(
+                              fontSize: rc.body, color: cs.onSurfaceVariant),
+                        ),
+                        SizedBox(height: rc.md),
+                        Flexible(
+                          child: loading
+                              ? const Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Center(child: BeybladeSpinner()),
+                                )
+                              : gens.isEmpty
+                                  ? Text(TrTokens.imgPackNoCatalog.tr,
+                                      style:
+                                          TextStyle(color: cs.onSurfaceVariant))
+                                  : _PackGrid(
+                                      generations: gens,
+                                      state: state,
+                                      downloaded: downloaded,
+                                      queue: queue,
+                                    ),
+                        ),
+                        SizedBox(height: rc.lg),
+                        _Buttons(
+                          onboarding: widget.onboarding,
+                          anyActive: anyActive,
+                          queue: queue,
+                          missing: missing,
+                          allDone:
+                              !loading && gens.isNotEmpty && missing.isEmpty,
+                          onDownloadAll: () =>
+                              unawaited(ImagePacks.downloadAll(gens)),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ),
       ),

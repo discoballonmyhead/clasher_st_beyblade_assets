@@ -115,6 +115,9 @@ What the packager does on the way out:
 * columns added with the missing data tool are written like any other field. The app reads only the fields its models
   know, so a new column is ready for the app once a model reads it.
 
+* the Bey Arena's columns (sizes, ratings, tip shape, `abilities`) are written as numbers and checked text on X blades,
+  ratchets and bits. The app reads them from the catalog, so new abilities reach players with a data release.
+
 ## The release gate
 
 `build_release.py` runs `catalog_check.py` before writing anything. The checks match what the app does:

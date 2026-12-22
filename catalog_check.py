@@ -23,6 +23,7 @@ import json
 import sys
 from pathlib import Path
 
+import beyblade_arena as ARENA
 import beyblade_schema as S
 
 # AppConstants.trackedBeyBladeData - the sheets the app requires, in its parser's order.
@@ -148,6 +149,7 @@ def _check_references(sheets, r):
     _check_bladers(sheets, r)
     _check_models(sheets, r)
     _check_stats(sheets, r)
+    _check_arena(sheets, r)
 
 
 def _check_stock_combos(sheets, ids, products, r):
@@ -229,6 +231,18 @@ def _check_stats(sheets, r):
                 r.warn(n, row.get("dataID"), f"has a dynamic stat ('a/b') but {S.DYNAMIC_STAT} isn't 1")
             if "dual" in kinds and str(row.get(S.DUAL_MODE)) not in ("1", "True"):
                 r.warn(n, row.get("dataID"), f"has a dual-mode stat ('a-b') but {S.DUAL_MODE} isn't 1")
+
+
+def _check_arena(sheets, r):
+    """Bey Arena columns: warnings only, the arena falls back to its usual value for anything it can't read."""
+    for n in ARENA.FIELDS:
+        rows = sheets.get(n)
+        if isinstance(rows, list):
+            for rid, msg in ARENA.check_rows(n, rows):
+                r.warn(n, rid, msg)
+    if ARENA.app_copy_differs():
+        r.warn("arena", None, "app_features/assets/bey_arena/config/abilities.json differs from "
+                              "arena_abilities.json - copy the root file over it")
 
 
 def _check_models(sheets, r):

@@ -1,7 +1,7 @@
 import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'part_image_thumb.dart';
 import 'resolved_bey_thumb.dart';
@@ -68,41 +68,94 @@ String? duplicatePartWarning(List<BeybladeLoadout?> beys) {
   return null;
 }
 
-/// Overlapping thumbnails of [parts], each ringed so neighbours stay
-/// distinguishable. Width grows by 60 % of [size] per extra part.
 class BeyPartsStrip extends StatelessWidget {
-  const BeyPartsStrip({super.key, required this.parts, this.size = 40});
+  const BeyPartsStrip({
+    super.key,
+    required this.parts,
+    this.size = 40,
+    this.overlapFactor = 0.3,
+    this.reverseStack = false,
+    this.reverseOrder = false,
+    this.keepLockChipFirst = true,
+  }) : assert(overlapFactor >= 0 && overlapFactor < 1);
 
   final List<BeybladePart> parts;
   final double size;
 
+  /// How much each neighbouring part overlaps (`0.0` = touching edge-to-edge,
+  /// `0.4` = 40% overlap).
+  final double overlapFactor;
+
+  /// When `true`, earlier parts in the display order render on top of later ones.
+  final bool reverseStack;
+
+  /// When `true`, reverses the horizontal order of parts.
+  final bool reverseOrder;
+
+  /// When `true`, any `LockChip` stays at the front (index 0) even when
+  /// [reverseOrder] is enabled.
+  final bool keepLockChipFirst;
+
+  List<BeybladePart> _orderedParts() {
+    if (!reverseOrder) return parts;
+
+    if (!keepLockChipFirst) {
+      return parts.reversed.toList();
+    }
+
+    final lockChips = [
+      for (final p in parts)
+        if (p is LockChip) p
+    ];
+    final othersReversed = [
+      for (final p in parts.reversed)
+        if (p is! LockChip) p,
+    ];
+    return [...lockChips, ...othersReversed];
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final step = size * 0.6;
-    final width = parts.isEmpty ? size : size + step * (parts.length - 1);
+    final ordered = _orderedParts();
+    final step = size * (1 - overlapFactor);
+    final width = ordered.isEmpty ? size : size + step * (ordered.length - 1);
+
+    final indices = reverseStack
+        ? [for (var i = ordered.length - 1; i >= 0; i--) i]
+        : [for (var i = 0; i < ordered.length; i++) i];
+
     return SizedBox(
       width: width,
       height: size,
       child: Stack(
         children: [
-          for (var i = 0; i < parts.length; i++)
+          for (final i in indices)
             Positioned(
               left: i * step,
               top: 0,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: ChamferBorder.tab(
-                    cut: size * 0.2,
-                    side: BorderSide(color: cs.surface, width: 2),
-                  ),
-                ),
-                child: PartImageThumb(
-                  imageUrl: preferredThumbUrl(parts[i]),
-                  size: size,
-                  scale: imageScaleFor(parts[i]),
-                  borderRadius: BorderRadius.circular(size * 0.18),
-                ),
+
+              //removed the border to stylize
+              //  child: DecoratedBox(
+              //   decoration: ShapeDecoration(
+              //     // color: cs.surfaceContainerHighest,
+              //     shape: ChamferBorder.tab(
+              //       cut: size * 0.2,
+              //       side: BorderSide(color: cs.surface, width: 0),
+              //     ),
+              //   ),
+              //   child: PartImageThumb(
+              //     imageUrl: preferredThumbUrl(ordered[i]),
+              //     size: size,
+              //     scale: imageScaleFor(ordered[i]),
+              //     borderRadius: BorderRadius.circular(size * 0.18),
+              //   ),
+              // ),
+              child: PartImageThumb(
+                imageUrl: preferredThumbUrl(ordered[i]),
+                size: size,
+                scale: imageScaleFor(ordered[i]),
+                borderRadius: BorderRadius.circular(size * 0.18),
               ),
             ),
         ],
@@ -178,7 +231,7 @@ class BeyIdentity extends StatelessWidget {
                   color: cs.onSurfaceVariant,
                 ),
               ),
-            Text(meta.join(' · '), style: metaStyle),
+            Text(meta.join(' - '), style: metaStyle),
             if (b.legality == WboLegality.legal)
               Tooltip(
                 message: 'Tournament legal',

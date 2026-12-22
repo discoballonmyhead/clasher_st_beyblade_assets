@@ -3,7 +3,7 @@ import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/beyblade_builder_content.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'beyblade_display_page.dart';
 
@@ -78,7 +78,7 @@ class _BeyBuilderPageState extends State<BeyBuilderPage> {
         //TODO implement
         // actions: [
         //   IconButton(
-        //     tooltip: TrTokens.buildFromCodeBtn.tr,
+        //     tooltip: TrTokens.buildFromCodeTitle.tr,
         //     icon: const Icon(Icons.qr_code_2_outlined),
         //     onPressed: _buildFromCode,
         //   ),

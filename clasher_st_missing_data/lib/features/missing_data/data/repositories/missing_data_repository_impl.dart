@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../../core/bridge/engine_bridge.dart';
 import '../../../../core/error/failure.dart';
+import '../../domain/entities/field_info.dart';
 import '../../domain/entities/fill_proposal.dart';
 import '../../domain/entities/row.dart';
 import '../../domain/entities/row_lifecycle.dart';
@@ -49,9 +50,24 @@ class MissingDataRepositoryImpl implements MissingDataRepository {
   @override
   Future<Result<SheetAnalysis>> analyze(
     String sheet, {
-    bool includeOptional = false,
+    GapScope scope = GapScope.usual,
+  }) => _guard(() async => analysisFromJson(await _ds.analyze(sheet, scope)));
+
+  @override
+  Future<Result<Map<String, FieldInfo>>> fieldInfo(String sheet) =>
+      _guard(() async => fieldInfoFromJson(await _ds.fieldInfo(sheet)));
+
+  @override
+  Future<Result<ArenaInfo>> arenaInfo() => _guard(() async => arenaInfoFromJson(await _ds.arena()));
+
+  @override
+  Future<Result<int>> updateRows(
+    String sheet,
+    List<String> ids,
+    Map<String, String> values, {
+    bool onlyEmpty = false,
   }) => _guard(
-    () async => analysisFromJson(await _ds.analyze(sheet, includeOptional)),
+    () async => ((await _ds.setMany(sheet, ids, values, onlyEmpty))['changed'] as num? ?? 0).toInt(),
   );
 
   @override
@@ -60,11 +76,11 @@ class MissingDataRepositoryImpl implements MissingDataRepository {
     String? field,
     String query = '',
     RowSort sort = RowSort.sheet,
-    bool includeOptional = false,
+    GapScope scope = GapScope.usual,
     String? generation,
   }) => _guard(
     () async => rowsPageFromJson(
-      await _ds.rows(sheet, field, query, sort, includeOptional, generation),
+      await _ds.rows(sheet, field, query, sort, scope, generation),
     ),
   );
 
@@ -88,9 +104,10 @@ class MissingDataRepositoryImpl implements MissingDataRepository {
     bool parent = true,
     bool siblings = true,
     bool derive = true,
+    bool arena = false,
   }) => _guard(
     () async => [
-      for (final p in await _ds.proposals(sheet, parent, siblings, derive))
+      for (final p in await _ds.proposals(sheet, parent, siblings, derive, arena))
         proposalFromJson(p),
     ],
   );

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'core/di/service_locator.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/missing_data/presentation/cubits/field_catalog/field_catalog_cubit.dart';
 import 'features/missing_data/presentation/cubits/row_editor/row_editor_cubit.dart';
 import 'features/missing_data/presentation/cubits/sheet/sheet_cubit.dart';
 import 'features/missing_data/presentation/cubits/wiki/wiki_cubit.dart';
@@ -30,6 +31,7 @@ class _MissingDataAppState extends State<MissingDataApp> {
       BlocProvider.value(value: sl<WorkbookCubit>()),
       BlocProvider.value(value: sl<SheetCubit>()),
       BlocProvider.value(value: sl<RowEditorCubit>()),
+      BlocProvider.value(value: sl<FieldCatalogCubit>()),
       BlocProvider.value(value: sl<WikiCubit>()),
       BlocProvider.value(value: sl<TranslationCubit>()),
       BlocProvider.value(value: sl<DataWorkspaceCubit>()),

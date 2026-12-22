@@ -95,13 +95,12 @@ class _DataReleaseTabState extends State<DataReleaseTab> {
                           title: Text('${h.name}: ${w.file}'),
                           subtitle: Text(w.exists ? w.path : 'not found: ${w.path}'),
                         ),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     FilledButton.icon(
                       onPressed: s.busy || s.books.isEmpty ? null : cubit.package,
                       icon: const Icon(Icons.inventory_2_outlined),
                       label: const Text('Package'),
                     ),
-                    const SizedBox(width: 12),
                     Text('-> ${cubit.dataDir}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                   ]),
                   if (pr != null) ...[
@@ -168,7 +167,7 @@ class _DataReleaseTabState extends State<DataReleaseTab> {
                     onChanged: (v) => setState(() => _push = v),
                     title: const Text('Push to GitHub after committing'),
                   ),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     FilledButton.icon(
                       onPressed: s.busy ||
                               !(s.git?.isRepo ?? false) ||
@@ -195,7 +194,6 @@ class _DataReleaseTabState extends State<DataReleaseTab> {
                       icon: const Icon(Icons.cloud_upload_outlined),
                       label: Text(_push ? 'Commit and push' : 'Commit'),
                     ),
-                    const SizedBox(width: 8),
                     TextButton.icon(onPressed: cubit.refreshGit, icon: const Icon(Icons.refresh), label: const Text('Check again')),
                     if (s.commitHead != null) Text('  committed ${s.commitHead}', style: TextStyle(color: cs.primary)),
                   ]),
@@ -210,13 +208,13 @@ class _DataReleaseTabState extends State<DataReleaseTab> {
                     ? 'catalog.zip, catalog_manifest.json, image and data packs, in _release/<tag>/'
                     : '${s.release!.files.length} file(s) in ${s.release!.folder}',
                 children: [
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     SizedBox(
                       width: 220,
                       child: TextField(controller: _tag, decoration: const InputDecoration(labelText: 'Release tag', isDense: true)),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
                       child: TextField(
                         controller: _assets,
                         decoration: const InputDecoration(
@@ -234,7 +232,7 @@ class _DataReleaseTabState extends State<DataReleaseTab> {
                     title: const Text('Leave out rows the app can\'t read (instead of stopping)'),
                     subtitle: pr != null && !pr.ok ? Text('${pr.errorCount} row(s) would be left out this time') : null,
                   ),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     FilledButton.icon(
                       onPressed: s.busy
                           ? null
@@ -270,7 +268,7 @@ class _DataReleaseTabState extends State<DataReleaseTab> {
                     onChanged: (v) => setState(() => _latest = v),
                     title: const Text('Mark as the latest release'),
                   ),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     FilledButton.icon(
                       onPressed: s.busy || s.release == null || !(tools?.canPublish ?? false)
                           ? null
@@ -349,7 +347,7 @@ class _Step extends StatelessWidget {
           Row(children: [
             Icon(icon, color: color),
             const SizedBox(width: 10),
-            Text('$n.  $title', style: Theme.of(context).textTheme.titleMedium),
+            Expanded(child: Text('$n.  $title', style: Theme.of(context).textTheme.titleMedium)),
           ]),
           Padding(
             padding: const EdgeInsets.only(left: 34, top: 2, bottom: 6),

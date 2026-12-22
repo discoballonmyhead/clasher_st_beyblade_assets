@@ -33,3 +33,11 @@ class GetParentImage {
   final MissingDataRepository _repo;
   Future<Result<Uint8List?>> call(String sheet, String id) => _repo.parentImage(sheet, id);
 }
+
+/// The same values on several rows (one undo step) -> how many cells changed.
+class UpdateRows {
+  const UpdateRows(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<int>> call(String sheet, List<String> ids, Map<String, String> values, {bool onlyEmpty = false}) =>
+      _repo.updateRows(sheet, ids, values, onlyEmpty: onlyEmpty);
+}

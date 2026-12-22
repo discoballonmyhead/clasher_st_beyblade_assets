@@ -7,6 +7,7 @@ import 'package:missing_data_app/features/missing_data/presentation/cubits/row_e
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_repository.dart';
+import '../support/tap_action.dart';
 import '../support/fake_studio_repository.dart';
 
 void main() {
@@ -36,7 +37,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('#203  Hells Scythe'), findsOneWidget);
 
-    await tester.tap(find.text('Delete row'));
+    await rowAction(tester, 'Delete row');
     await tester.pumpAndSettle();
     expect(find.text('Delete 1 row(s)?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
@@ -64,9 +65,9 @@ void main() {
   testWidgets('delete ticked rows; empty Recently deleted', (tester) async {
     repo.rowsData['204'] = {'name': 'Wizard Rod', 'code': 'BX-03', 'type': 'stamina', 'mass': 35.0};
     await openWorkbook(tester);
-    await tester.tap(find.text('Tick all listed'));
+    await tapAction(tester, 'Tick all listed');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete ticked'));
+    await tapAction(tester, 'Delete ticked');
     await tester.pumpAndSettle();
     expect(find.text('Delete 3 row(s)?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));

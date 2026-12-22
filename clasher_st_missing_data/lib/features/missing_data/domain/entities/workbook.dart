@@ -11,7 +11,11 @@ class SheetInfo extends Equatable {
     this.generations = const [],
     this.hobby,
     this.json,
+    this.arenaMissing,
   });
+
+  /// Rows the Bey Arena still needs something for; null when the arena doesn't use this tab.
+  final int? arenaMissing;
 
   final String name;
   final int rows;
@@ -33,7 +37,7 @@ class SheetInfo extends Equatable {
       gen == null || generation == gen || (generation == null && (generations.isEmpty || generations.contains(gen)));
 
   @override
-  List<Object?> get props => [name, rows, rowsWithMissing, hasImages, generation, generations, hobby, json];
+  List<Object?> get props => [name, rows, rowsWithMissing, hasImages, generation, generations, hobby, json, arenaMissing];
 }
 
 class WorkbookSummary extends Equatable {

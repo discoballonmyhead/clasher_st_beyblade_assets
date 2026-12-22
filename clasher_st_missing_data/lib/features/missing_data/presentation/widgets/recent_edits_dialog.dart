@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/workbook.dart';
 import '../../domain/usecases/workbook_usecases.dart';
 import 'formatting.dart';
@@ -10,7 +11,7 @@ Future<RecentEdit?> showRecentEditsDialog(BuildContext context) => showDialog<Re
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Recently edited'),
-        content: SizedBox(
+        content: DialogBody(
           width: 640,
           height: 460,
           child: FutureBuilder(
@@ -26,8 +27,7 @@ Future<RecentEdit?> showRecentEditsDialog(BuildContext context) => showDialog<Re
                           ListTile(
                             leading: const Icon(Icons.history),
                             title: Text('#${e.id}  ${e.name}'),
-                            subtitle: Text(e.sheet),
-                            trailing: Text(formatWhen(e.updatedAt)),
+                            subtitle: Text('${e.sheet}  -  ${formatWhen(e.updatedAt)}'),
                             onTap: () => Navigator.pop(context, e),
                           ),
                       ]),

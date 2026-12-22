@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "stadium": "standard",
+  "chapters": [
+    {
+      "id": "ch1",
+      "name": "Chapter 1 \u00b7 Street Circuit",
+      "stages": [
+        {
+          "id": "1-1",
+          "name": "Minion Rush",
+          "description": "A stream of weak minions. Launch well and stay in the centre.",
+          "enemyLevel": 1,
+          "xp": 80,
+          "rewards": {
+            "mc": 120
+          },
+          "firstClear": {
+            "mc": 250,
+            "gems": 10
+          },
+          "waves": [
+            {
+              "name": "Minions",
+              "horde": {
+                "pool": [
+                  {
+                    "archetype": "attack"
+                  },
+                  {
+                    "archetype": "stamina"
+                  },
+                  {
+                    "archetype": "defense"
+                  }
+                ],
+                "count": 20,
+                "maxOnField": 4,
+                "interval": 0.6,
+                "statScale": [
+                  0.25,
+                  0.4
+                ],
+                "scale": 0.7
+              }
+            }
+          ]
+        },
+        {
+          "id": "1-2",
+          "name": "The Pack",
+          "description": "Two minion waves, then their leader.",
+          "enemyLevel": 2,
+          "xp": 110,
+          "rewards": {
+            "mc": 160
+          },
+          "firstClear": {
+            "mc": 300,
+            "gems": 10
+          },
+          "waves": [
+            {
+              "name": "Scouts",
+              "horde": {
+                "count": 30,
+                "maxOnField": 6,
+                "interval": 0.4,
+                "statScale": [
+                  0.25,
+                  0.4
+                ],
+                "scale": 0.65
+              }
+            },
+            {
+              "name": "Leader",
+              "kind": "boss",
+              "enemies": [
+                {
+                  "blade": "7",
+                  "ratchet": "4",
+                  "bit": "3",
+                  "name": "Iron Rhino",
+                  "level": 4,
+                  "statScale": 1.2,
+                  "scale": 1.6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1-3",
+          "name": "Rival: Kai",
+          "description": "A three-bey deck, one at a time.",
+          "enemyLevel": 4,
+          "xp": 160,
+          "rewards": {
+            "mc": 220,
+            "tokens": 1
+          },
+          "firstClear": {
+            "mc": 400,
+            "gems": 20
+          },
+          "waves": [
+            {
+              "name": "Kai's deck",
+              "kind": "rival",
+              "maxOnField": 1,
+              "enemies": [
+                {
+                  "blade": "1",
+                  "ratchet": "1",
+                  "bit": "1",
+                  "name": "Kai's Dran",
+                  "auras": [
+                    "haste_self"
+                  ]
+                },
+                {
+                  "blade": "6",
+                  "ratchet": "4",
+                  "bit": "3",
+                  "name": "Kai's Leon",
+                  "auras": [
+                    "haste_self"
+                  ]
+                },
+                {
+                  "blade": "9",
+                  "ratchet": "6",
+                  "bit": "5",
+                  "name": "Kai's Wizard",
+                  "auras": [
+                    "haste_self"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "1-boss",
+          "name": "Boss: Bastion",
+          "description": "Minions guard a huge defense boss whose aura hardens its allies.",
+          "enemyLevel": 5,
+          "xp": 240,
+          "rewards": {
+            "mc": 320,
+            "tokens": 2
+          },
+          "firstClear": {
+            "mc": 600,
+            "gems": 40
+          },
+          "waves": [
+            {
+              "name": "Guard",
+              "horde": {
+                "pool": [
+                  {
+                    "archetype": "defense"
+                  }
+                ],
+                "count": 40,
+                "maxOnField": 8,
+                "interval": 0.3,
+                "statScale": [
+                  0.3,
+                  0.45
+                ],
+                "scale": 0.65
+              }
+            },
+            {
+              "name": "Bastion",
+              "kind": "boss",
+              "maxOnField": 3,
+              "enemies": [
+                {
+                  "blade": "5",
+                  "ratchet": "4",
+                  "bit": "3",
+                  "name": "Bastion",
+                  "level": 8,
+                  "statScale": 1.5,
+                  "scale": 1.9,
+                  "keywords": [
+                    {
+                      "id": "aura",
+                      "params": {
+                        "target": "allies",
+                        "radius": 3,
+                        "mult": {
+                          "defense": 1.15
+                        }
+                      }
+                    }
+                  ],
+                  "stats": {
+                    "defense": 1.3,
+                    "stamina": 1.2,
+                    "drive": 0.8,
+                    "massGrams": 1.15
+                  },
+                  "auras": [
+                    "slow_opponent",
+                    "stun_opponent"
+                  ],
+                  "auraLevel": 2
+                }
+              ],
+              "horde": {
+                "pool": [
+                  {
+                    "archetype": "defense"
+                  }
+                ],
+                "count": 12,
+                "maxOnField": 2,
+                "interval": 3.0,
+                "statScale": [
+                  0.3,
+                  0.4
+                ],
+                "scale": 0.6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch2",
+      "name": "Chapter 2 \u00b7 The Tower",
+      "stages": [
+        {
+          "id": "2-1",
+          "name": "Horde of Thousands",
+          "description": "1000 minions stream in. Endurance matters.",
+          "enemyLevel": 6,
+          "xp": 300,
+          "rewards": {
+            "mc": 400
+          },
+          "firstClear": {
+            "mc": 800,
+            "gems": 40
+          },
+          "waves": [
+            {
+              "name": "Endless",
+              "horde": {
+                "count": 1000,
+                "maxOnField": 30,
+                "interval": 0.12,
+                "statScale": [
+                  0.08,
+                  0.18
+                ],
+                "scale": 0.5
+              }
+            }
+          ]
+        },
+        {
+          "id": "2-mega",
+          "name": "Mega Boss: Tempest",
+          "description": "A giant whose aura saps your attack and stamina.",
+          "enemyLevel": 10,
+          "xp": 500,
+          "rewards": {
+            "mc": 700,
+            "tokens": 3
+          },
+          "firstClear": {
+            "mc": 1500,
+            "gems": 80
+          },
+          "waves": [
+            {
+              "name": "Vanguard",
+              "kind": "rival",
+              "maxOnField": 1,
+              "enemies": [
+                {
+                  "archetype": "attack",
+                  "level": 8
+                },
+                {
+                  "archetype": "balance",
+                  "level": 8
+                }
+              ]
+            },
+            {
+              "name": "Tempest",
+              "kind": "megaBoss",
+              "enemies": [
+                {
+                  "blade": "13",
+                  "bit": "9",
+                  "name": "Tempest",
+                  "level": 14,
+                  "statScale": 2.0,
+                  "scale": 2.4,
+                  "keywords": [
+                    {
+                      "id": "aura",
+                      "params": {
+                        "target": "enemies",
+                        "radius": 2.5,
+                        "mult": {
+                          "attack": 0.85,
+                          "stamina": 0.9
+                        }
+                      }
+                    }
+                  ],
+                  "stats": {
+                    "attack": 1.4,
+                    "drive": 1.25,
+                    "damageTaken": 0.85
+                  },
+                  "auras": [
+                    "stun_opponent",
+                    "haste_self",
+                    "slow_opponent"
+                  ],
+                  "auraLevel": 4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

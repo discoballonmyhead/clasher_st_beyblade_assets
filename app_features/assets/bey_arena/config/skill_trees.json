@@ -1,0 +1,532 @@
+{
+ "archetypes": {
+  "attack": [
+   {
+    "id": "edge",
+    "name": "Sharp Edge",
+    "description": "+5% attack.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "attack": 1.05
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "rush",
+    "name": "Rush",
+    "description": "+8% drive.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "drive": 1.08
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "smash",
+    "name": "Smash",
+    "description": "Every 7 s the next hit deals \u00d71.8.",
+    "keyword": {
+     "id": "smash"
+    },
+    "tier": 2,
+    "requires": [
+     "edge"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "breaker",
+    "name": "Burst Breaker",
+    "description": "Targets burst sooner (+4% threshold).",
+    "keyword": {
+     "id": "burst_breaker",
+     "params": {
+      "amount": 0.04
+     }
+    },
+    "tier": 2,
+    "requires": [
+     "rush"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "jolt",
+    "name": "Stun Strike",
+    "description": "Every 10 s the next hit stuns for 0.8 s.",
+    "keyword": {
+     "id": "jolt",
+     "params": {
+      "status": "stunned",
+      "seconds": 0.8
+     }
+    },
+    "tier": 3,
+    "requires": [
+     "smash"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   },
+   {
+    "id": "haste",
+    "name": "Overdrive",
+    "description": "Every 9 s: Hasted for 2.5 s.",
+    "keyword": {
+     "id": "haste"
+    },
+    "tier": 3,
+    "requires": [
+     "breaker"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   }
+  ],
+  "defense": [
+   {
+    "id": "guard",
+    "name": "Thick Guard",
+    "description": "+5% guard.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "add": {
+       "guard": 0.05
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "core",
+    "name": "Iron Core",
+    "description": "+6% max HP.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "maxHp": 1.06
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "bguard",
+    "name": "Burst Guard",
+    "description": "Bursts later (\u22123% threshold).",
+    "keyword": {
+     "id": "burst_guard",
+     "params": {
+      "amount": 0.03
+     }
+    },
+    "tier": 2,
+    "requires": [
+     "guard"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "regen",
+    "name": "Recovery",
+    "description": "Recovers 6 HP per second.",
+    "keyword": {
+     "id": "regen",
+     "params": {
+      "perSec": 6
+     }
+    },
+    "tier": 2,
+    "requires": [
+     "core"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "slow",
+    "name": "Heavy Counter",
+    "description": "Every 10 s the next hit slows the target.",
+    "keyword": {
+     "id": "jolt",
+     "params": {
+      "status": "slowed",
+      "seconds": 2.0
+     }
+    },
+    "tier": 3,
+    "requires": [
+     "bguard"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   },
+   {
+    "id": "wall",
+    "name": "Fortress",
+    "description": "Takes 5% less damage.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "damageTaken": 0.95
+      }
+     }
+    },
+    "tier": 3,
+    "requires": [
+     "regen"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   }
+  ],
+  "stamina": [
+   {
+    "id": "spin",
+    "name": "Long Spin",
+    "description": "+6% spin.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "maxSpin": 1.06
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "tip",
+    "name": "Smooth Tip",
+    "description": "Spin drains 6% slower.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "spinDrain": 0.94
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "steal",
+    "name": "Spin Steal",
+    "description": "Every 8 s takes spin from a close opponent.",
+    "keyword": {
+     "id": "spin_steal"
+    },
+    "tier": 2,
+    "requires": [
+     "spin"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "regen",
+    "name": "Recovery",
+    "description": "Recovers 5 HP per second.",
+    "keyword": {
+     "id": "regen",
+     "params": {
+      "perSec": 5
+     }
+    },
+    "tier": 2,
+    "requires": [
+     "tip"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "silence",
+    "name": "Quiet Spin",
+    "description": "Every 10 s the next hit silences the target (no X-Dash).",
+    "keyword": {
+     "id": "jolt",
+     "params": {
+      "status": "silenced",
+      "seconds": 3.0
+     }
+    },
+    "tier": 3,
+    "requires": [
+     "steal"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   },
+   {
+    "id": "endure",
+    "name": "Endurance",
+    "description": "+8% stamina.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "stamina": 1.08
+      }
+     }
+    },
+    "tier": 3,
+    "requires": [
+     "regen"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   }
+  ],
+  "balance": [
+   {
+    "id": "tune",
+    "name": "Tuned",
+    "description": "+3% attack, defense and stamina.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "mult": {
+       "attack": 1.03,
+       "defense": 1.03,
+       "stamina": 1.03
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "grip",
+    "name": "Rail Grip",
+    "description": "+10% Xtreme grab.",
+    "keyword": {
+     "id": "stat_mod",
+     "params": {
+      "add": {
+       "xtremeGrab": 0.1
+      }
+     }
+    },
+    "tier": 1,
+    "requires": [],
+    "minMastery": 0,
+    "minLevel": 1,
+    "costs": [
+     {
+      "sp": 1
+     }
+    ]
+   },
+   {
+    "id": "smash",
+    "name": "Smash",
+    "description": "Every 7 s the next hit deals \u00d71.8.",
+    "keyword": {
+     "id": "smash"
+    },
+    "tier": 2,
+    "requires": [
+     "tune"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "bguard",
+    "name": "Burst Guard",
+    "description": "Bursts later (\u22123% threshold).",
+    "keyword": {
+     "id": "burst_guard",
+     "params": {
+      "amount": 0.03
+     }
+    },
+    "tier": 2,
+    "requires": [
+     "grip"
+    ],
+    "minMastery": 1,
+    "minLevel": 5,
+    "costs": [
+     {
+      "sp": 2
+     }
+    ]
+   },
+   {
+    "id": "haste",
+    "name": "Overdrive",
+    "description": "Every 9 s: Hasted for 2.5 s.",
+    "keyword": {
+     "id": "haste"
+    },
+    "tier": 3,
+    "requires": [
+     "smash"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   },
+   {
+    "id": "steal",
+    "name": "Spin Steal",
+    "description": "Every 8 s takes spin from a close opponent.",
+    "keyword": {
+     "id": "spin_steal"
+    },
+    "tier": 3,
+    "requires": [
+     "bguard"
+    ],
+    "minMastery": 3,
+    "minLevel": 12,
+    "costs": [
+     {
+      "sp": 3
+     }
+    ]
+   }
+  ]
+ },
+ "blades": []
+}

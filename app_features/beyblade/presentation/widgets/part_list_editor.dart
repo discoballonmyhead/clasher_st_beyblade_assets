@@ -10,7 +10,7 @@ import 'package:clasher_st/features/beyblade/parts_list.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/bey_builder_sheet.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/parts_list_cubit/parts_list_cubit.dart';
 import 'package:clasher_st/features/tournaments/presentation/pages/deck_registration_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The colour a kit kind reads in: bans red, allowed green, organiser kits
 /// in the theme's secondary / primary.
@@ -547,7 +547,7 @@ class MetaPicksSheet extends StatefulWidget {
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 720),
-        builder: (_) => sheet,
+        builder: (_) => SafeArea(child: sheet),
       );
 
   @override
@@ -585,99 +585,97 @@ class _MetaPicksSheetState extends State<MetaPicksSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.85,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              HoloSheetHeader(
-                title: _title,
-                icon: Icons.trending_up,
-                subtitle: widget.combos
-                    ? TrTokens.metaCombosHint.trParams({'count': widget.pick})
-                    : TrTokens.metaPartsHint.tr,
-              ),
-              HoloSegmented<bool>(
-                options: [
-                  HoloOption(false, TrTokens.metaThisMonth.tr,
-                      icon: Icons.calendar_view_month),
-                  HoloOption(true, TrTokens.metaThisYear.tr,
-                      icon: Icons.calendar_today_outlined),
-                ],
-                value: _yearly,
-                onChanged: _reload,
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: FutureBuilder<List<Object>>(
-                  future: _rows,
-                  builder: (context, snap) {
-                    if (snap.connectionState != ConnectionState.done) {
-                      return const Center(child: BeybladeSpinner());
-                    }
-                    if (snap.hasError) {
-                      return HoloEmptyState(
-                        icon: Icons.error_outline,
-                        title: TrTokens.metaLoadError.tr,
-                        message: partListsErrorMessage(snap.error!),
-                        action: HoloActionButton(
-                          label: TrTokens.retryTxt.tr,
-                          variant: HoloButtonVariant.outline,
-                          onPressed: () => _reload(_yearly),
-                        ),
-                      );
-                    }
-                    final rows = snap.data ?? const <Object>[];
-                    if (rows.isEmpty) {
-                      return HoloEmptyState(
-                        icon: Icons.query_stats,
-                        title: TrTokens.metaNotEnoughTitle.tr,
-                        message: _yearly
-                            ? TrTokens.metaTooFewYear.tr
-                            : TrTokens.metaTooFewMonth.tr,
-                      );
-                    }
-                    return HoloCard(
-                      padding: EdgeInsets.zero,
-                      child: ListView.builder(
-                        itemCount: rows.length,
-                        itemBuilder: (context, i) => _row(context, rows[i], i,
-                            last: i == rows.length - 1),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.85,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HoloSheetHeader(
+              title: _title,
+              icon: Icons.trending_up,
+              subtitle: widget.combos
+                  ? TrTokens.metaCombosHint.trParams({'count': widget.pick})
+                  : TrTokens.metaPartsHint.tr,
+            ),
+            HoloSegmented<bool>(
+              options: [
+                HoloOption(false, TrTokens.metaThisMonth.tr,
+                    icon: Icons.calendar_view_month),
+                HoloOption(true, TrTokens.metaThisYear.tr,
+                    icon: Icons.calendar_today_outlined),
+              ],
+              value: _yearly,
+              onChanged: _reload,
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: FutureBuilder<List<Object>>(
+                future: _rows,
+                builder: (context, snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const Center(child: BeybladeSpinner());
+                  }
+                  if (snap.hasError) {
+                    return HoloEmptyState(
+                      icon: Icons.error_outline,
+                      title: TrTokens.metaLoadError.tr,
+                      message: partListsErrorMessage(snap.error!),
+                      action: HoloActionButton(
+                        label: TrTokens.retryTxt.tr,
+                        variant: HoloButtonVariant.outline,
+                        onPressed: () => _reload(_yearly),
                       ),
                     );
-                  },
-                ),
+                  }
+                  final rows = snap.data ?? const <Object>[];
+                  if (rows.isEmpty) {
+                    return HoloEmptyState(
+                      icon: Icons.query_stats,
+                      title: TrTokens.metaNotEnoughTitle.tr,
+                      message: _yearly
+                          ? TrTokens.metaTooFewYear.tr
+                          : TrTokens.metaTooFewMonth.tr,
+                    );
+                  }
+                  return HoloCard(
+                    padding: EdgeInsets.zero,
+                    child: ListView.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (context, i) =>
+                          _row(context, rows[i], i, last: i == rows.length - 1),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 12),
-              HoloActionButton(
-                label: widget.combos
-                    ? (_ready
-                        ? TrTokens.metaAddThisDeck.tr
-                        : TrTokens.metaPickMore
-                            .trParams({'count': widget.pick - _picked.length}))
-                    : (_picked.isEmpty
-                        ? TrTokens.metaPickParts.tr
-                        : TrTokens.metaAddCount
-                            .trParams({'count': _picked.length})),
-                icon: Icons.check,
-                expand: true,
-                onPressed: !_ready
-                    ? null
-                    : () async {
-                        final rows = await _rows;
-                        if (!context.mounted) return;
-                        final picked =
-                            (_picked.toList()..sort()).map((i) => rows[i]);
-                        Navigator.of(context).pop<List<Object>>(widget.combos
-                            ? [for (final r in picked) (r as MetaCombo).combo]
-                            : [for (final r in picked) (r as MetaPart).ref]);
-                      },
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            HoloActionButton(
+              label: widget.combos
+                  ? (_ready
+                      ? TrTokens.metaAddThisDeck.tr
+                      : TrTokens.metaPickMore
+                          .trParams({'count': widget.pick - _picked.length}))
+                  : (_picked.isEmpty
+                      ? TrTokens.metaPickParts.tr
+                      : TrTokens.metaAddCount
+                          .trParams({'count': _picked.length})),
+              icon: Icons.check,
+              expand: true,
+              onPressed: !_ready
+                  ? null
+                  : () async {
+                      final rows = await _rows;
+                      if (!context.mounted) return;
+                      final picked =
+                          (_picked.toList()..sort()).map((i) => rows[i]);
+                      Navigator.of(context).pop<List<Object>>(widget.combos
+                          ? [for (final r in picked) (r as MetaCombo).combo]
+                          : [for (final r in picked) (r as MetaPart).ref]);
+                    },
+            ),
+          ],
         ),
       ),
     );
@@ -692,7 +690,7 @@ class _MetaPicksSheetState extends State<MetaPicksSheet> {
     var already = false;
     if (row is MetaPart) {
       name =
-          '${widget.catalog.nameOf(row.ref)} · ${widget.catalog.typeLabel(row.ref.partType)}';
+          '${widget.catalog.nameOf(row.ref)} - ${widget.catalog.typeLabel(row.ref.partType)}';
       stats = TrTokens.metaWinStats.trParams(
           {'rate': row.winRate.toStringAsFixed(1), 'games': row.games});
       thumb = widget.catalog.thumbnail(row.ref, size: 34);

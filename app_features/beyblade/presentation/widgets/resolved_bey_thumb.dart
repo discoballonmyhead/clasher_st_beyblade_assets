@@ -1,11 +1,10 @@
 import 'dart:developer' as dev;
 
-import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/core/widgets/app_beyblade_loading_indicator.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/domain/usecases/usecases.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 
 class ResolvedBeyBuilder extends StatefulWidget {
@@ -49,7 +48,7 @@ class _ResolvedBeyBuilderState extends State<ResolvedBeyBuilder> {
 
   @override
   Widget build(BuildContext context) {
-    final rc = ResponsiveProvider.config(context);
+    // final rc = ResponsiveProvider.config(context);
     return FutureBuilder<Beyblade?>(
       future: _future,
       builder: (context, snapshot) {

@@ -1,0 +1,14 @@
+{
+  "id": "twin_oval",
+  "name": "Twin Oval",
+  "diameterMm": 460,
+  "concavity": 1.0,
+  "description": "A long floor with steep short sides. The rail throws beys in from both ends.",
+  "floor": {
+    "slant": 0.6,
+    "dish": {
+      "radius": 0.3,
+      "depth": 1.5
+    }
+  }
+}

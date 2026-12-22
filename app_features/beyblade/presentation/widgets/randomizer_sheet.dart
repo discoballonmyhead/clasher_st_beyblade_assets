@@ -9,7 +9,7 @@ import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/utils/catalog_randomizer.dart';
 import 'package:clasher_st/features/beyblade/utils/deck_randomizer.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // =============================================================================
 // RANDOM DECKS: choice, roller, sheet
@@ -40,7 +40,7 @@ class RandomizerChoice extends Equatable {
   /// session so a host rolling many walk-ins sets the filters once.
   static RandomizerChoice lastUsed = const RandomizerChoice();
 
-  /// Short description for buttons and hints, e.g. "X · Takara Tomy".
+  /// Short description for buttons and hints, e.g. "X - Takara Tomy".
   String get summary {
     if (source == RandomSource.savedCombos) return 'From your saved combos';
     final parts = <String>[
@@ -50,7 +50,7 @@ class RandomizerChoice extends Equatable {
         filter.generations.join(', '),
       if (filter.manufacturers.isNotEmpty) filter.manufacturers.join(', '),
     ];
-    return parts.join(' · ');
+    return parts.join(' - ');
   }
 
   RandomizerChoice copyWith({
@@ -155,12 +155,14 @@ class RandomizerSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => RandomizerSheet._(
-        beyCount: beyCount,
-        savedComboCount: savedComboCount,
-        roller: roller,
-        initial: RandomizerChoice.lastUsed,
-        confirmLabel: confirmLabel ?? 'Roll $beyCount beys',
+      builder: (_) => SafeArea(
+        child: RandomizerSheet._(
+          beyCount: beyCount,
+          savedComboCount: savedComboCount,
+          roller: roller,
+          initial: RandomizerChoice.lastUsed,
+          confirmLabel: confirmLabel ?? 'Roll $beyCount beys',
+        ),
       ),
     );
     if (choice != null) RandomizerChoice.lastUsed = choice;

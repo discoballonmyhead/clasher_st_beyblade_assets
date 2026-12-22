@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/entities/field_info.dart';
 import '../../domain/entities/fill_proposal.dart';
 import '../../domain/entities/row.dart';
 import '../../domain/entities/row_lifecycle.dart';
@@ -35,6 +36,7 @@ WorkbookSummary workbookFromJson(Json j) => WorkbookSummary(
         generations: [for (final g in (s['generations'] as List? ?? const [])) '$g'],
         hobby: s['hobby'] == null ? null : _s(s['hobby']),
         json: s['json'] == null ? null : _s(s['json']),
+        arenaMissing: s['arenaMissing'] == null ? null : _i(s['arenaMissing']),
       ),
   ],
   dirty: j['dirty'] == true,
@@ -105,6 +107,51 @@ RowDetail rowDetailFromJson(Json j) => RowDetail(
   },
   customFields: [
     for (final f in (j['customFields'] as List? ?? const [])) _s(f),
+  ],
+  arenaMissing: _strings(j['arenaMissing']),
+  arenaPick: _opt(j['arenaPick']),
+  linkNames: {
+    for (final e in (j['linkNames'] as Map? ?? const {}).entries)
+      if (e.value != null) '${e.key}': '${e.value}',
+  },
+);
+
+double? _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
+
+Map<String, FieldInfo> fieldInfoFromJson(Json j) => {
+  for (final e in (j['fields'] as Map? ?? const {}).entries)
+    if (e.value is Map)
+      '${e.key}': FieldInfo(
+        name: '${e.key}',
+        label: _opt((e.value as Map)['label']),
+        kind: FieldKind.of(e.value['kind']),
+        group: FieldGroup.of(e.value['group']),
+        hint: _s(e.value['hint']),
+        unit: _s(e.value['unit']),
+        min: _d(e.value['min']),
+        max: _d(e.value['max']),
+        step: _d(e.value['step']),
+        choices: _strings(e.value['choices']),
+        required: e.value['required'] == true,
+        essential: e.value['essential'] == true,
+      ),
+};
+
+ArenaInfo arenaInfoFromJson(Json j) => ArenaInfo(
+  abilities: [
+    for (final a in (j['abilities'] as List? ?? const []))
+      if (a is Map)
+        AbilityInfo(
+          id: _s(a['id']),
+          name: _s(a['name']),
+          description: _s(a['description']),
+          parts: _strings(a['for']),
+          params: [
+            for (final p in (a['params'] as List? ?? const []))
+              if (p is Map)
+                AbilityParam(name: _s(p['name']), usual: _d(p['usual']) ?? 0, min: _d(p['min']), max: _d(p['max'])),
+          ],
+        ),
   ],
 );
 

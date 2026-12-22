@@ -18,7 +18,7 @@ import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/domain/repositories/beyblade_data_repo.dart';
 import 'package:clasher_st/features/beyblade/parts_list.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One part type as PartRef knows it ("blade") and as the catalog knows it
 /// ("blades" - the sheet short key used by BeybladeDataRepo).
@@ -210,8 +210,10 @@ class PartPickerSheet extends StatefulWidget {
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 720),
-        builder: (_) => PartPickerSheet._(
-            catalog: catalog, kind: kind, allowGroup: allowGroup),
+        builder: (_) => SafeArea(
+          child: PartPickerSheet._(
+              catalog: catalog, kind: kind, allowGroup: allowGroup),
+        ),
       );
 
   @override
@@ -440,7 +442,7 @@ class _PartRow extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  meta.join(' · '),
+                  meta.join(' - '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),

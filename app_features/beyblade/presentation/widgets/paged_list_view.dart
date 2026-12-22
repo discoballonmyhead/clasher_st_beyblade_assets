@@ -5,7 +5,7 @@ import 'package:clasher_st/core/services/translation/translation_helper.dart';
 import 'package:clasher_st/core/widgets/app_beyblade_loading_indicator.dart';
 import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/combo_decks_paged_cubit/combo_decks_paged_cubit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Search field + the phone-copy note + a paged list that loads the next
 /// page as its end comes into view. Pull to refresh reloads from the top.

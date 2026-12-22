@@ -74,14 +74,16 @@ class _StudioShellState extends State<StudioShell> {
         title: const Text('Unsaved changes'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Save before closing?'),
-              const SizedBox(height: 8),
-              for (final d in dirty) Text('•  ${d.label()}'),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Save before closing?'),
+                const SizedBox(height: 8),
+                for (final d in dirty) Text('•  ${d.label()}'),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -112,28 +114,34 @@ class _StudioShellState extends State<StudioShell> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      body: Row(
-        children: [
-          NavigationRail(
-            selectedIndex: widget.shell.currentIndex,
-            labelType: NavigationRailLabelType.all,
-            backgroundColor: cs.surfaceContainerLow,
-            onDestinationSelected: (i) => widget.shell.goBranch(
-              i,
-              initialLocation: i == widget.shell.currentIndex,
-            ),
-            destinations: [
-              for (final s in StudioShell.sections)
-                NavigationRailDestination(
-                  icon: Icon(s.icon),
-                  selectedIcon: Icon(s.selected),
-                  label: Text(s.label),
-                ),
+      body: LayoutBuilder(
+        builder: (context, c) {
+          // a small window keeps the icons (with tooltips) and gives the labels' room to the page
+          final labels = c.maxWidth >= 760;
+          return Row(
+            children: [
+              NavigationRail(
+                selectedIndex: widget.shell.currentIndex,
+                scrollable: true,
+                minWidth: labels ? null : 52,
+                labelType: labels ? NavigationRailLabelType.all : NavigationRailLabelType.none,
+                backgroundColor: cs.surfaceContainerLow,
+                onDestinationSelected: (i) =>
+                    widget.shell.goBranch(i, initialLocation: i == widget.shell.currentIndex),
+                destinations: [
+                  for (final s in StudioShell.sections)
+                    NavigationRailDestination(
+                      icon: labels ? Icon(s.icon) : Tooltip(message: s.label, child: Icon(s.icon)),
+                      selectedIcon: labels ? Icon(s.selected) : Tooltip(message: s.label, child: Icon(s.selected)),
+                      label: Text(s.label),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: widget.shell),
             ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: widget.shell),
-        ],
+          );
+        },
       ),
     );
   }

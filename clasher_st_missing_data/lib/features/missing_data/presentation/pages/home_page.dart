@@ -175,8 +175,8 @@ class _Hobbies extends StatelessWidget {
       builder: (context, ws) {
         final hobbies = ws.workspace?.hobbies ?? const [];
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text('Hobbies', style: Theme.of(context).textTheme.titleMedium)),
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text('Hobbies', style: Theme.of(context).textTheme.titleMedium),
             TextButton.icon(
               onPressed: ws.workspace == null ? null : () => showHobbiesDialog(context),
               icon: const Icon(Icons.edit_outlined, size: 18),

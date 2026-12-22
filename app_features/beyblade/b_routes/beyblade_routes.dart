@@ -1,10 +1,13 @@
+import 'package:clasher_st/core/constants/app_constants.dart';
 import 'package:clasher_st/core/init_injection/injection.dart';
+import 'package:clasher_st/features/insights/presentation/pages/meta_trends_page.dart';
 import 'package:clasher_st/core/router/route_kit.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/combo_decks_paged_cubit/combo_decks_paged_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/part_list_editcubit/part_list_edit_cubit.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/cubit/parts_list_cubit/parts_list_cubit.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/bey_builder_page.dart';
+import 'package:clasher_st/features/beyblade/presentation/deck_export/deck_export_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/beyblade_home.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/combo_decks_page.dart';
 import 'package:clasher_st/features/beyblade/presentation/pages/detail_page.dart';
@@ -49,6 +52,16 @@ class BeybladeRoutes {
 
   /// Beyblade TCG cards (separate hobby, same catalog download).
   static const String tcg = '/beyblade/tcg';
+
+  /// Deck image export (extra: DeckExportArgs).
+  static const String deckExport = '/beyblade/deck-image';
+
+  /// LEGACY address: tutorials are the Socials → Tutorials tab now; old
+  /// links go there.
+  static const String tutorials = '/beyblade/tutorials';
+
+  /// Meta & trends (moved here from Insights).
+  static const String meta = '/beyblade/meta';
 
   static List<RouteBase> get routes => [
         GoRoute(
@@ -141,6 +154,18 @@ class BeybladeRoutes {
         ),
 
         GoRoute(path: tcg, builder: (_, __) => const TcgCardsPage()),
+        GoRoute(
+          path: deckExport,
+          builder: (_, state) => DeckExportPage(
+            args: state.extra is DeckExportArgs
+                ? state.extra as DeckExportArgs
+                : null,
+          ),
+        ),
+        GoRoute(
+            path: tutorials,
+            redirect: (_, __) => '${AppConstants.shellExplore}?tab=tutorials'),
+        GoRoute(path: meta, builder: (_, __) => const MetaTrendsPage()),
         GoRoute(
           path: analytics,
           builder: (_, __) => const CollectionAnalyticsPage(),

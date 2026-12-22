@@ -1,0 +1,235 @@
+{
+  "currencies": [
+    {
+      "id": "mc",
+      "name": "MC"
+    },
+    {
+      "id": "gems",
+      "name": "Gems"
+    },
+    {
+      "id": "tokens",
+      "name": "Battle tokens"
+    },
+    {
+      "id": "sp",
+      "name": "Skill points"
+    }
+  ],
+  "startingWallet": {
+    "mc": 500,
+    "gems": 60
+  },
+  "playerCurve": {
+    "levels": 50,
+    "first": 100,
+    "generator": {
+      "constant": 40,
+      "ratio": 1.04
+    },
+    "brackets": [
+      {
+        "from": 1,
+        "to": 9,
+        "name": "Rookie"
+      },
+      {
+        "from": 10,
+        "to": 19,
+        "name": "Blader"
+      },
+      {
+        "from": 20,
+        "to": 34,
+        "name": "Ace"
+      },
+      {
+        "from": 35,
+        "to": 49,
+        "name": "Champion"
+      },
+      {
+        "from": 50,
+        "to": 50,
+        "name": "Legend"
+      }
+    ],
+    "rewards": {
+      "5": {
+        "mc": 300
+      },
+      "10": {
+        "gems": 30
+      },
+      "15": {
+        "mc": 600
+      },
+      "20": {
+        "gems": 50
+      },
+      "30": {
+        "gems": 80
+      },
+      "40": {
+        "gems": 100
+      },
+      "50": {
+        "gems": 200
+      }
+    }
+  },
+  "beyCurve": {
+    "levels": 30,
+    "first": 80,
+    "generator": {
+      "constant": 30,
+      "ratio": 1.03
+    }
+  },
+  "starterBlades": 3,
+  "starterRatchets": 2,
+  "starterBits": 3,
+  "unlockEveryLevels": 3,
+  "unlockSpirits": 10,
+  "spiritXp": 40,
+  "masteryCosts": [
+    {
+      "spirits": 5,
+      "mc": 100
+    },
+    {
+      "spirits": 10,
+      "mc": 200
+    },
+    {
+      "spirits": 15,
+      "mc": 300
+    },
+    {
+      "spirits": 20,
+      "mc": 450
+    },
+    {
+      "spirits": 30,
+      "mc": 600
+    },
+    {
+      "spirits": 40,
+      "mc": 800
+    },
+    {
+      "spirits": 55,
+      "mc": 1000
+    },
+    {
+      "spirits": 70,
+      "mc": 1300
+    },
+    {
+      "spirits": 90,
+      "mc": 1600
+    },
+    {
+      "spirits": 120,
+      "mc": 2000
+    }
+  ],
+  "banners": [
+    {
+      "id": "standard",
+      "name": "Spirit Summon",
+      "cost": {
+        "mc": 100
+      },
+      "cost10": {
+        "mc": 900
+      },
+      "weights": {
+        "common": 70,
+        "rare": 25,
+        "epic": 5
+      },
+      "pityEvery": 30,
+      "spirits": {
+        "common": 1,
+        "rare": 3,
+        "epic": 8
+      }
+    }
+  ],
+  "rewards": {
+    "winXp": 60,
+    "lossXp": 25,
+    "koXp": 10,
+    "beyXpShare": 1.0,
+    "win": {
+      "mc": 80,
+      "tokens": 1
+    },
+    "loss": {
+      "mc": 30
+    }
+  },
+  "shop": {
+    "blade": [
+      {
+        "mc": 600
+      }
+    ],
+    "ratchet": [
+      {
+        "mc": 150
+      },
+      {
+        "tokens": 3
+      }
+    ],
+    "bit": [
+      {
+        "mc": 200
+      },
+      {
+        "gems": 15
+      }
+    ],
+    "rarityFactor": {
+      "common": 1.0,
+      "rare": 1.8,
+      "epic": 3.0
+    },
+    "bitStatFactor": 1.0,
+    "overrides": {},
+    "maxUnlockLevel": 20
+  },
+  "rarityByName": {},
+  "exchange": {
+    "gems": 10,
+    "tokens": 25
+  },
+  "skillPoints": {
+    "perBeyLevel": 1,
+    "perPlayerLevel": 1,
+    "rewards": {
+      "npc_win": 1,
+      "npc_loss": 0,
+      "campaign_clear": 1,
+      "campaign_first_clear": 2,
+      "campaign_loss": 0,
+      "pvp_win": 2,
+      "pvp_loss": 1
+    }
+  },
+  "currencyMigration": {
+    "coins": "mc"
+  },
+  "auras": {
+    "starting": {
+      "slow_opponent": 1
+    },
+    "unlockCost": 2,
+    "levelCostBase": 2,
+    "levelCostPerLevel": 1,
+    "maxCarried": 3
+  }
+}

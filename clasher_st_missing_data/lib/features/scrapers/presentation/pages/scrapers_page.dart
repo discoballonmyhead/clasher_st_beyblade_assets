@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/layout.dart';
+import '../../../../core/widgets/split_panels.dart';
 import '../../../publish/presentation/widgets/job_log.dart';
 import '../cubits/scrapers_cubit.dart';
 import '../widgets/code_editor.dart';
@@ -26,7 +28,7 @@ class ScrapersPage extends StatelessWidget {
           child: Scaffold(
             appBar: AppBar(
               titleSpacing: 16,
-              title: Row(children: [
+              title: HScroll(child: Row(children: [
                 const Text('Scrapers'),
                 const SizedBox(width: 24),
                 if (s.hobbies.isNotEmpty)
@@ -46,7 +48,7 @@ class ScrapersPage extends StatelessWidget {
                       onSelected: s.running ? null : (_) => cubit.selectGeneration(g),
                     ),
                   ),
-              ]),
+              ])),
               actions: [
                 IconButton(tooltip: 'Reload', onPressed: s.running ? null : cubit.load, icon: const Icon(Icons.refresh)),
                 const SizedBox(width: 8),
@@ -134,15 +136,24 @@ class _RunTab extends StatelessWidget {
         onChanged: set,
       ),
     );
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(width: 340, child: _TargetList(s: s)),
-      const VerticalDivider(width: 1),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return FitOrScroll(minWidth: 620, minHeight: 360, child: SplitPanels(id: 'scrapers', panels: [
+      SplitPanel(id: 'targets', size: 340, min: 200, max: 640, child: _TargetList(s: s)),
+      SplitPanel(
+        id: 'run',
+        min: 340,
+        child: StackedPanels(
+          id: 'scraper-run',
+          topSize: 330,
+          minTop: 120,
+          minBottom: 140,
+          bottom: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: JobLog(lines: s.log, running: s.running, onStop: cubit.stop, onClear: cubit.clearLog, height: double.infinity),
+          ),
+          top: ListView(padding: const EdgeInsets.all(16), children: [
             if (s.overview!.userAgentNeedsContact)
               Card(
+                margin: const EdgeInsets.only(bottom: 12),
                 color: cs.tertiaryContainer,
                 child: const Padding(
                   padding: EdgeInsets.all(10),
@@ -193,12 +204,10 @@ class _RunTab extends StatelessWidget {
               ),
             ]),
             if (s.lastRun != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Last run: ${s.lastRun}')),
-            const SizedBox(height: 12),
-            Expanded(child: JobLog(lines: s.log, running: s.running, onStop: cubit.stop, onClear: cubit.clearLog, height: double.infinity)),
           ]),
         ),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -210,10 +219,11 @@ class _TargetTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final cubit = context.read<ScrapersCubit>();
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(width: 340, child: _TargetList(s: s, pick: false)),
-      const VerticalDivider(width: 1),
-      Expanded(
+    return FitOrScroll(minWidth: 620, minHeight: 560, child: SplitPanels(id: 'scrapers', panels: [
+      SplitPanel(id: 'targets', size: 340, min: 200, max: 640, child: _TargetList(s: s, pick: false)),
+      SplitPanel(
+        id: 'settings',
+        min: 340,
         child: s.focused == null
             ? const Center(child: Text('Pick a target to see its settings'))
             : Padding(
@@ -230,21 +240,19 @@ class _TargetTab extends StatelessWidget {
                   Expanded(child: CodeEditor(text: s.configText ?? '', onChanged: cubit.editConfig)),
                   if (s.configError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.configError!, style: TextStyle(color: cs.error))),
                   const SizedBox(height: 8),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     FilledButton.icon(
                       onPressed: s.configDirty && s.configError == null ? cubit.saveConfig : null,
                       icon: const Icon(Icons.check),
                       label: const Text('Save'),
                     ),
-                    const SizedBox(width: 8),
                     if (s.configDirty) TextButton(onPressed: cubit.discardConfig, child: const Text('Discard')),
-                    const Spacer(),
                     Text(s.overview!.configPath, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
                   ]),
                 ]),
               ),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -258,47 +266,45 @@ class _CodeTab extends StatelessWidget {
     final cubit = context.read<ScrapersCubit>();
     final isScraper = s.codePath != null && s.codePath == s.scraperPath;
     final chk = s.codeCheck;
-    return Padding(
+    return FitOrScroll(
+      minWidth: 620,
+      minHeight: 640,
+      child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text(
+        Text(
               isScraper
                   ? 'The scraper itself (fandom_scraper.py) - changes here affect every hobby and generation.'
                   : '${s.hobby} - ${s.generation}: code that runs after the built-in mapping for every page of this '
                       'hobby and generation${s.codeExists ? '' : ' (not created yet - this is a starting point)'}.',
               style: TextStyle(color: isScraper ? cs.error : cs.onSurfaceVariant),
-            ),
-          ),
-          if (!isScraper)
-            TextButton.icon(onPressed: cubit.openScraperSource, icon: const Icon(Icons.description_outlined), label: const Text('Scraper source (advanced)'))
-          else
-            TextButton.icon(onPressed: cubit.loadCode, icon: const Icon(Icons.arrow_back), label: Text('Back to ${s.hobby} - ${s.generation}')),
-        ]),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: !isScraper
+            ? TextButton.icon(onPressed: cubit.openScraperSource, icon: const Icon(Icons.description_outlined), label: const Text('Scraper source (advanced)'))
+            : TextButton.icon(onPressed: cubit.loadCode, icon: const Icon(Icons.arrow_back), label: Text('Back to ${s.hobby} - ${s.generation}')),
+        ),
         const SizedBox(height: 8),
         Expanded(child: CodeEditor(text: s.codeText ?? '', onChanged: cubit.editCode, errorLine: chk?.ok == false ? chk!.line : null)),
         const SizedBox(height: 8),
         if (chk != null)
           Text(chk.ok ? 'No syntax errors' : 'Line ${chk.line ?? '?'}: ${chk.message}', style: TextStyle(color: chk.ok ? cs.primary : cs.error)),
-        Row(children: [
+        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           OutlinedButton.icon(onPressed: cubit.checkCode, icon: const Icon(Icons.spellcheck), label: const Text('Check syntax')),
-          const SizedBox(width: 8),
           FilledButton.icon(
             onPressed: s.codeDirty || !s.codeExists ? cubit.saveCode : null,
             icon: const Icon(Icons.check),
             label: Text(s.codeExists ? 'Save' : 'Create'),
           ),
-          const SizedBox(width: 8),
           if (s.codeDirty && s.codeExists) TextButton(onPressed: cubit.discardCode, child: const Text('Discard')),
-          const Spacer(),
-          Flexible(child: Text(s.codePath ?? '', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant))),
+          Text(s.codePath ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
         ]),
         Text('Saving checks the syntax first and keeps the previous version in scrapers/backups. A file that fails to load '
             'is skipped by the scraper (reported in the log), so a mistake can\'t stop a run.',
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
       ]),
-    );
+    ));
   }
 }
 
@@ -333,9 +339,8 @@ class _SettingsTabState extends State<_SettingsTab> {
       const SizedBox(height: 12),
       TextField(controller: _ua, decoration: const InputDecoration(labelText: 'User agent (include a way to contact you)')),
       const SizedBox(height: 8),
-      Row(children: [
+      Wrap(spacing: 12, runSpacing: 8, children: [
         SizedBox(width: 220, child: TextField(controller: _delay, decoration: const InputDecoration(labelText: 'Seconds between requests (>= 0.5)'))),
-        const SizedBox(width: 12),
         SizedBox(width: 220, child: TextField(controller: _budget, decoration: const InputDecoration(labelText: 'Requests per run'))),
       ]),
       const SizedBox(height: 12),

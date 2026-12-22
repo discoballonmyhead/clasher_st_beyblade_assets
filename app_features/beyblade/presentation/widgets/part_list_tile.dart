@@ -2,7 +2,7 @@ import 'package:clasher_st/core/responsive/responsive.dart';
 import 'package:clasher_st/core/theme/app_theme.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/loyalty_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'part_image_thumb.dart';
 
@@ -71,7 +71,7 @@ class PartListTile extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                meta.join(' · '),
+                meta.join(' - '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),

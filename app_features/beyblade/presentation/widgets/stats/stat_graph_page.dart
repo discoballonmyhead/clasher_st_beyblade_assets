@@ -6,7 +6,7 @@ import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/minified_beyblade_tile.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'holo_stat_panel.dart';
 import 'holo_stat_radar.dart';
@@ -47,7 +47,7 @@ class StatGraphPage extends StatelessWidget {
           displayLabelForPartType(partTypeKeyFor(part)),
           part.code,
           if (part.variantLabel != null) part.variantLabel!,
-        ].join(' · '),
+        ].join(' - '),
         stats: part.stats,
         mass: part.mass,
         legality: part.legality,
@@ -64,12 +64,13 @@ class StatGraphPage extends StatelessWidget {
       StatGraphPage(
         key: key,
         title: title ?? bey.nomenclatureName,
-        subtitle: 'Combo · ${bey.stackedParts.length} parts',
+        subtitle: 'Combo - ${bey.stackedParts.length} parts',
         stats: bey.combinedStats,
         mass: bey.totalMass,
         legality: bey.legality,
         parts: bey.stackedParts,
-        header: SizedBox(width: 280, child: MinifiedBeybladeTile(beyblade: bey)),
+        header:
+            SizedBox(width: 280, child: MinifiedBeybladeTile(beyblade: bey)),
       );
 
   final String title;
@@ -132,9 +133,8 @@ class StatGraphPage extends StatelessWidget {
                   ),
                 );
 
-          final breakdown = parts.isEmpty
-              ? null
-              : _PartBreakdown(parts: parts, combo: stats);
+          final breakdown =
+              parts.isEmpty ? null : _PartBreakdown(parts: parts, combo: stats);
 
           return Center(
             child: ConstrainedBox(
@@ -199,7 +199,10 @@ class _PartBreakdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final withStats = [for (final p in parts) if (!p.stats.isEmpty) p];
+    final withStats = [
+      for (final p in parts)
+        if (!p.stats.isEmpty) p
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -225,7 +228,8 @@ class _PartBreakdown extends StatelessWidget {
                 SizedBox(
                   width: 96,
                   height: 96,
-                  child: HoloStatRadar(stats: p.stats, compact: true, maxSize: 96),
+                  child:
+                      HoloStatRadar(stats: p.stats, compact: true, maxSize: 96),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -296,7 +300,7 @@ class _ShareChip extends StatelessWidget {
             cut: 6, side: BorderSide(color: c.withValues(alpha: 0.5))),
       ),
       child: Text(
-        '${statKey.shortLabel} ${value.format()}${pct == null ? '' : ' · $pct%'}',
+        '${statKey.shortLabel} ${value.format()}${pct == null ? '' : ' - $pct%'}',
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
@@ -334,11 +338,14 @@ Future<void> showPartStats(BuildContext context, BeybladePart part) =>
       legality: part.legality,
       header: Row(children: [
         PartImageThumb(
-            imageUrl: preferredThumbUrl(part), size: 44, scale: imageScaleFor(part)),
+            imageUrl: preferredThumbUrl(part),
+            size: 44,
+            scale: imageScaleFor(part)),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            [displayLabelForPartType(partTypeKeyFor(part)), part.code].join(' · '),
+            [displayLabelForPartType(partTypeKeyFor(part)), part.code]
+                .join(' - '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -447,7 +454,9 @@ class ComboStatsStrip extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: StatStyle.color(context, k),
-                            fontFeatures: const [FontFeature.tabularFigures()])),
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
+                            ])),
                 ],
               ),
             ),

@@ -1,0 +1,14 @@
+{
+  "id": "tri_breaker",
+  "name": "Tri Breaker",
+  "diameterMm": 430,
+  "concavity": 1.05,
+  "description": "Three corners, three pockets, three rail exits.",
+  "floor": {
+    "slant": 0.7,
+    "dish": {
+      "radius": 0.24,
+      "depth": 2
+    }
+  }
+}

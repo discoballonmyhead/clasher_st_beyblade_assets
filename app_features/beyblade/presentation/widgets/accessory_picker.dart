@@ -3,7 +3,7 @@ import 'package:clasher_st/core/widgets/holow_components.dart';
 import 'package:clasher_st/features/beyblade/domain/entities/entities.dart';
 import 'package:clasher_st/features/beyblade/domain/repositories/beyblade_data_repo.dart';
 import 'package:clasher_st/features/beyblade/presentation/widgets/part_image_thumb.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Catalog accessories (stadiums, launchers, grips ...), shared by every
 // feature that records one:
@@ -136,13 +136,15 @@ class AccessoryPickerSheet extends StatefulWidget {
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 720),
-        builder: (_) => FractionallySizedBox(
-          heightFactor: 0.8,
-          child: AccessoryPickerSheet(
-              type: type,
-              title: title,
-              selectedId: selectedId,
-              noneLabel: noneLabel),
+        builder: (_) => SafeArea(
+          child: FractionallySizedBox(
+            heightFactor: 0.8,
+            child: AccessoryPickerSheet(
+                type: type,
+                title: title,
+                selectedId: selectedId,
+                noneLabel: noneLabel),
+          ),
         ),
       );
 
@@ -232,7 +234,7 @@ class _AccessoryPickerSheetState extends State<AccessoryPickerSheet> {
                           if (a.subType != null && a.subType!.isNotEmpty)
                             a.subType!,
                           a.hobbyGeneration,
-                        ].where((x) => x.isNotEmpty).join(' · ')),
+                        ].where((x) => x.isNotEmpty).join(' - ')),
                         selected: a.dataId == widget.selectedId,
                         trailing: a.dataId == widget.selectedId
                             ? Icon(Icons.check, color: cs.primary)

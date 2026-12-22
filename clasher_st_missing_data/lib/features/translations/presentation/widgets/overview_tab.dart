@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/translation_models.dart';
 import '../cubits/translation_cubit.dart';
 import '../cubits/translation_state.dart';
@@ -88,7 +89,7 @@ class OverviewTab extends StatelessWidget {
                 children: [
                   Icon(Icons.check_circle, color: cs.primary),
                   const SizedBox(width: 8),
-                  const Text('Everything is in step.'),
+                  const Expanded(child: Text('Everything is in step.')),
                 ],
               )
             else
@@ -222,16 +223,21 @@ class _CoverageRow extends StatelessWidget {
     final l = c.language;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+      child: LayoutBuilder(builder: (context, box) {
+        // the name, code and count keep their share of a narrow window; the bar gets the rest
+        final k = (box.maxWidth / (680 * textScaleOf(context))).clamp(0.2, 1.0) * textScaleOf(context);
+        return Row(
         children: [
           SizedBox(
-            width: 230,
+            width: 230 * k,
             child: Text(l.column, overflow: TextOverflow.ellipsis),
           ),
           SizedBox(
-            width: 90,
+            width: 90 * k,
             child: Text(
               l.code ?? 'no code',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: l.code == null ? cs.error : cs.onSurfaceVariant,
               ),
@@ -247,14 +253,17 @@ class _CoverageRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           SizedBox(
-            width: 170,
+            width: 170 * k,
             child: Text(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               '${c.percent.toStringAsFixed(c.percent == 100 ? 0 : 1)}%  (${c.translated}/${c.total})'
               '${l.deprecated ? '  removed' : ''}',
             ),
           ),
         ],
-      ),
+      );
+      }),
     );
   }
 }
