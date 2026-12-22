@@ -65,6 +65,21 @@ class Polygon {
     return inside;
   }
 
+  /// How often the outline winds around [p] (0 = outside).
+  int windingAt(Vec2 p) {
+    var w = 0;
+    for (var i = 0; i < points.length; i++) {
+      final a = points[i], b = points[(i + 1) % points.length];
+      final side = (b - a).cross(p - a);
+      if (a.y <= p.y) {
+        if (b.y > p.y && side > 0) w++;
+      } else if (b.y <= p.y && side < 0) {
+        w--;
+      }
+    }
+    return w;
+  }
+
   Iterable<Segment> get edges sync* {
     for (var i = 0; i < points.length; i++) {
       yield Segment(points[i], points[(i + 1) % points.length]);
@@ -90,6 +105,51 @@ class Polygon {
 
   Polygon map(Vec2 Function(Vec2) f) =>
       Polygon(points.map(f).toList(), id: id, tags: tags);
+}
+
+/// A filled area made of one or more rings, so it can have holes: a frame
+/// around the stadium is one ring for its outside and one for the opening.
+class Region {
+  Region(List<Polygon> rings, {this.evenOdd = false, String? id, Set<String>? tags})
+      : rings = List.unmodifiable(rings),
+        id = id ?? (rings.isEmpty ? '' : rings.first.id),
+        tags = tags ?? (rings.isEmpty ? const {} : rings.first.tags);
+
+  final List<Polygon> rings;
+
+  /// The SVG fill rule (false = nonzero, the SVG default).
+  final bool evenOdd;
+  final String id;
+  final Set<String> tags;
+
+  bool hasTag(String t) => tags.contains(t) || id.contains(t);
+  bool get isValid => rings.any((r) => r.isValid);
+
+  /// The biggest ring.
+  Polygon get outer => rings.reduce((a, b) => a.area >= b.area ? a : b);
+  Rect2 get bounds => rings.map((r) => r.bounds).reduce((a, b) => a.union(b));
+
+  /// Whether [p] is on the filled part (false inside a hole).
+  bool contains(Vec2 p) {
+    if (evenOdd) {
+      var inside = false;
+      for (final r in rings) {
+        if (r.contains(p)) inside = !inside;
+      }
+      return inside;
+    }
+    var w = 0;
+    for (final r in rings) {
+      w += r.windingAt(p);
+    }
+    return w != 0;
+  }
+
+  /// True when it surrounds [p] without covering it (a frame around it).
+  bool surrounds(Vec2 p) => !contains(p) && outer.contains(p);
+
+  Region map(Vec2 Function(Vec2) f) =>
+      Region([for (final r in rings) r.map(f)], evenOdd: evenOdd, id: id, tags: tags);
 }
 
 class Segment {

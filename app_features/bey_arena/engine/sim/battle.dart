@@ -255,12 +255,12 @@ class ArenaBattle implements BattleContext {
 
   /// A spot on the platform away from the other side (8 seeded tries).
   Vec2 _freeSpot(int side, double radius) {
-    final rMax = stadium.radiusMm;
     Vec2? best;
     var bestScore = -1.0;
     for (var i = 0; i < 8; i++) {
-      final p =
-          Vec2.polar(rMax * rng.range(0.5, 0.8), rng.range(0, 2 * math.pi));
+      final share = rng.range(0.5, 0.8);
+      final dir = Vec2.polar(1, rng.range(0, 2 * math.pi));
+      final p = dir * (stadium.rimAt(dir) * share);
       if (!stadium.onPlatform(p)) continue;
       var nearest = double.infinity;
       for (final u in alive) {
@@ -523,7 +523,7 @@ class ArenaBattle implements BattleContext {
   /// rail; else null (the usual spawn point is used).
   Vec2? _dropPoint(Vec2? p) {
     if (p == null) return null;
-    final max = stadium.radiusMm * config.launch.dropMaxRadius;
+    final max = stadium.rimAt(p) * config.launch.dropMaxRadius;
     final q = p.length > max ? p.normalized * max : p;
     return stadium.onPlatform(q) ? q : null;
   }
@@ -860,7 +860,9 @@ class ArenaBattle implements BattleContext {
         1, u.dashCharge + x.dashChargePerSec * u.stats[StatId.dashCharge] * dt);
 
     var a = stadium.slopeAccel(u.pos, p.bowlPull,
-        centerShare: p.centerShare, centerBoost: p.centerBoost);
+        centerShare: p.centerShare,
+        centerBoost: p.centerBoost,
+        slant: p.slant);
 
     // Self-propulsion from the bit: it settles into an orbit in its spin
     // direction and now and then breaks out toward the rail. Aggression,
@@ -871,7 +873,7 @@ class ArenaBattle implements BattleContext {
       final agg = u.stats[StatId.aggression].clamp(0.0, 1.5);
       final variance = u.stats[StatId.moveVariance].clamp(0.0, 1.5);
       final grip = u.stats[StatId.grip].clamp(0.0, 1.5);
-      final rMax = stadium.radiusMm;
+      final rMax = stadium.rimAt(u.pos);
       final r = u.pos.length;
       final radial = r > 1e-6 ? u.pos / r : Vec2.polar(1, u.driveAngle);
       final tangent = radial.perp * u.spinDir.sign;
@@ -954,12 +956,11 @@ class ArenaBattle implements BattleContext {
     // Dash: steer to the Xtreme line.
     if (u.dashSeek > 0) {
       u.dashSeek -= dt;
-      final band = stadium.railBand(x.railShare);
-      final dir =
-          u.pos.length > 1e-6 ? u.pos.normalized : Vec2.polar(1, u.driveAngle);
-      final target = dir * (band.$2 + u.radius * 0.5);
-      final want = (target - u.pos).normalized * x.dashSpeed;
-      u.vel = u.vel + (want - u.vel) * math.min(1, 8 * dt);
+      final target = _rail?.closest(u.pos).point;
+      if (target != null) {
+        final want = (target - u.pos).normalized * x.dashSpeed;
+        u.vel = u.vel + (want - u.vel) * math.min(1, 8 * dt);
+      }
     }
 
     // Tip friction and air drag.
@@ -979,32 +980,20 @@ class ArenaBattle implements BattleContext {
     // v5 game mode: a drawn path overrides the drive.
     if (u.onPath) _followPath(u, dt);
 
-    // The rail is a ring on the platform: touching it may catch the bey,
-    // which then rides it (held on the ring) until it lets go.
-    final band = stadium.railBand(x.railShare);
-    final inX = stadium.touchesRail(u.pos, band, margin: u.radius);
-    if (u.xtremeTime > 0) {
-      u.xtremeTime -= dt;
-      final t = stadium.railTangent(u.pos, u.xtremeSign);
-      final mid = 0.5 * (band.$1 + band.$2);
-      final hold = u.pos.length > 1e-6
-          ? u.pos.normalized * ((mid - u.pos.length) * x.railHold)
-          : Vec2.zero;
-      final dashNorm = (u.stats[StatId.dash] / p.dashRef).clamp(0.0, 1.5);
-      u.vel = t * (x.boostSpeed * (0.85 + 0.3 * dashNorm)) + hold;
-      if (u.xtremeTime <= 0) {
-        // The rail lets go toward the middle.
-        final inwardDir = (-u.pos).normalized;
-        final along = t;
-        final dir = (along * math.cos(x.releaseAngle) +
-                inwardDir * math.sin(x.releaseAngle))
-            .normalized;
-        u.vel = dir * (x.boostSpeed * x.releaseSpeed);
+    // The rail lies on the platform: touching it may catch the bey, which
+    // then rides along it until it lets go.
+    if (u.hotLeft > 0) u.hotLeft -= dt;
+    if (u.railPause > 0) u.railPause -= dt;
+    final rail = _rail;
+    if (rail != null) {
+      if (u.xtremeTime > 0) {
+        _ride(u, rail, dt);
+      } else {
+        final hit = rail.near(u.pos, x.grabReachMm + rail.widthMm / 2);
+        if (hit != null && !u.wasInXtreme && u.railPause <= 0) _tryGrab(u, rail, hit);
+        u.wasInXtreme = hit != null;
       }
-    } else if (inX && !u.wasInXtreme) {
-      _tryGrab(u);
     }
-    u.wasInXtreme = inX;
 
     // v5 game mode auras: a stun holds it still, slow/haste scale speed.
     var step = u.vel * dt;
@@ -1091,9 +1080,56 @@ class ArenaBattle implements BattleContext {
     return pts.last;
   }
 
-  void _tryGrab(BeyUnit u) {
+  late final RailPath? _rail = stadium.railOr(config.xtreme.railShare);
+
+  /// One step along the rail: fast, drawn onto its line, until the time is
+  /// up or the rail turns away and throws the bey at the middle.
+  void _ride(BeyUnit u, RailPath rail, double dt) {
     final x = config.xtreme;
-    final t = stadium.railTangent(u.pos, 1);
+    u.xtremeTime -= dt;
+    final hit = rail.near(u.pos, u.radius * 2);
+    if (hit == null) {
+      _leaveRail(u); // knocked off it
+      return;
+    }
+    final dashNorm =
+        (u.stats[StatId.dash] / config.physics.dashRef).clamp(0.0, 1.5);
+    final speed = x.boostSpeed * (0.85 + 0.3 * dashNorm);
+    final along = rail.tangentAt(hit.at) * u.xtremeSign;
+    final inward = (-u.pos).normalized;
+    if (rail.exitsAt(hit.at + u.xtremeSign * speed * dt, u.xtremeSign,
+        x.exitRadiusMm)) {
+      final side = along.cross(inward) >= 0 ? 1.0 : -1.0;
+      final toCentre = math.acos(along.dot(inward).clamp(-1.0, 1.0));
+      u.vel = along.rotate(side * math.min(x.exitAngle, toCentre)) * speed;
+      _leaveRail(u);
+      return;
+    }
+    if (u.xtremeTime <= 0) {
+      // The rail lets go toward the middle.
+      final dir = (along * math.cos(x.releaseAngle) +
+              inward * math.sin(x.releaseAngle))
+          .normalized;
+      u.vel = dir * (x.boostSpeed * x.releaseSpeed);
+      _leaveRail(u);
+      return;
+    }
+    final off = (u.pos - hit.point) * math.max(0, 1 - x.railHold * dt);
+    final next = rail.pointAt(hit.at + u.xtremeSign * speed * dt) + off;
+    u.vel = ((next - u.pos) / dt).clampLength(speed * 1.3);
+    u.wasInXtreme = true;
+  }
+
+  void _leaveRail(BeyUnit u) {
+    u.xtremeTime = 0;
+    u.hotLeft = config.xtreme.hotSeconds;
+    u.railPause = config.xtreme.regrabDelay;
+  }
+
+  void _tryGrab(BeyUnit u, RailPath rail, RailHit hit) {
+    final x = config.xtreme;
+    if (rail.bendAt(hit.at) < -1 / x.exitRadiusMm) return; // the notch
+    final t = rail.tangentAt(hit.at);
     final along = u.vel.dot(t);
     final fromDash = u.dashSeek > 0;
     final chance = (x.grabBase +
@@ -1122,7 +1158,7 @@ class ArenaBattle implements BattleContext {
       final Vec2 n;
       final double e;
       if (owner < 0) {
-        // Only push back when the bey is on the platform side.
+        // Off the platform the wall pushes the other way.
         n = stadium.onPlatform(u.pos) ? d / dist : -(d / dist);
         e = config.physics.wallRestitution;
       } else {
@@ -1131,7 +1167,9 @@ class ArenaBattle implements BattleContext {
       }
       u.pos = c + n * u.radius;
       final vn = u.vel.dot(n);
-      if (vn < 0) {
+      if (vn < 0 && u.xtremeTime > 0) {
+        u.vel = u.vel - n * vn; // the rail guides it along the wall
+      } else if (vn < 0) {
         u.vel = u.vel - n * ((1 + e) * vn);
         if (-vn > 600) emit(WallHit(_time, u, -vn));
         if (-vn > 200) _contactSpiral(u, config.spiral.onWall);
@@ -1143,15 +1181,18 @@ class ArenaBattle implements BattleContext {
       return;
     }
     final pocket = stadium.pocketAt(u.pos);
-    final outward = u.vel.dot(u.pos.normalized);
+    final edge = stadium.platform.closestOnOutline(u.pos);
+    final over = u.pos - edge;
+    final inward =
+        over.length > 1e-6 ? -over.normalized : (-edge).normalized;
     if (pocket == null ||
         u.xtremeTime > 0 ||
-        outward < config.xtreme.pocketMinSpeed && !u.pocketRolled) {
-      // Slipped past the edge without a pocket: put it back.
-      final edge = stadium.platform.closestOnOutline(u.pos);
-      final inward = (-edge).normalized;
+        -u.vel.dot(inward) < config.xtreme.pocketMinSpeed && !u.pocketRolled) {
+      // No pocket here, held by the rail, or too slow to get over the lip:
+      // back onto the platform.
       u.pos = edge + inward * (u.radius * 0.5);
-      u.vel = u.vel - inward * (1.5 * u.vel.dot(inward));
+      final vn = u.vel.dot(inward);
+      if (vn < 0) u.vel = u.vel - inward * (1.5 * vn);
       return;
     }
     if (!u.pocketRolled) {
@@ -1164,8 +1205,6 @@ class ArenaBattle implements BattleContext {
           config.contact.pocketEscapeChance *
               u.stats[StatId.pocketEscape].clamp(0.0, 1.0);
       if (u.xtremeTime <= 0 && rng.chance(chance)) {
-        final edge = stadium.platform.closestOnOutline(u.pos);
-        final inward = (-edge).normalized;
         u.pos = edge + inward * (u.radius * 1.2);
         u.vel = inward * (u.vel.length * 0.4);
         emit(PocketSaved(_time, u));
@@ -1338,7 +1377,7 @@ class ArenaBattle implements BattleContext {
   void _hit(BeyUnit att, BeyUnit def, double impulse) {
     final c = config.combat;
     final x = config.xtreme;
-    final xtreme = att.xtremeTime > 0;
+    final xtreme = att.isXtreme;
     final opposite = att.spinDir != def.spinDir;
     // Fewer contact points hit harder; an unbalanced blade lands its hits
     // less evenly.

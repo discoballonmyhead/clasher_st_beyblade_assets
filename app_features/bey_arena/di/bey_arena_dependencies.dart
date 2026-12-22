@@ -21,7 +21,7 @@ class BeyArenaSetup {
   const BeyArenaSetup({
     this.environment = ArenaEnvironment.current,
     this.config,
-    this.stadiumIds = const ['standard'],
+    this.stadiumIds = defaultStadiums,
     this.partsSource,
     this.profileStore,
     this.spRewards,
@@ -37,7 +37,18 @@ class BeyArenaSetup {
   /// Overrides the environment's config (for example from app constants).
   final ArenaConfig? config;
 
-  /// Folders under assets/bey_arena/stadiums/.
+  /// The stadiums that come with the arena.
+  static const defaultStadiums = [
+    'standard',
+    'twin_oval',
+    'tri_breaker',
+    'hex_citadel',
+    'tilt_deck',
+    'obstacles',
+  ];
+
+  /// Folders under assets/bey_arena/stadiums/. One without a platform.svg
+  /// (not added to the pubspec) is left out.
   final List<String> stadiumIds;
 
   /// Defaults to the beyblade catalog (BeybladeDataRepo) when registered.

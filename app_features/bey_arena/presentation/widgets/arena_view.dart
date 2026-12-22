@@ -17,14 +17,14 @@ import '../controller/arena_controller.dart';
 /// Colours of the battle view (fixed so beys read on any app theme).
 class ArenaPalette {
   const ArenaPalette({
-    this.floorCentre = const Color(0xFF2A3348),
-    this.floorEdge = const Color(0xFF161B27),
-    this.rail = const Color(0xFF5B6475),
+    this.floorCentre = const Color(0xFF1B2233),
+    this.floorEdge = const Color(0xFF39455F),
+    this.rail = const Color(0xFFC2414D),
     this.overPocket = const Color(0xFF07090E),
     this.xtremePocket = const Color(0xFF3A0B12),
     this.xtremeZone = const Color(0x55E0453A),
     this.decoration = const Color(0xFF3A4560),
-    this.barrier = const Color(0xFF4A5468),
+    this.barrier = const Color(0xFF222938),
     this.obstruction = const Color(0xFF8A6A3A),
     this.auraBuff = const Color(0xFF5BE38C),
     this.auraDebuff = const Color(0xFFB57CFF),
@@ -49,11 +49,22 @@ class ArenaPalette {
 
 /// Maps stadium millimetres to the widget.
 class ArenaTransform {
-  ArenaTransform(Size size, StadiumSpec stadium)
-      : scale = math.min(size.width, size.height) / (stadium.diameterMm * 1.18),
-        centre = Offset(size.width / 2, size.height / 2);
+  /// Fits the whole stadium (platform, pockets, boundary) into [size].
+  factory ArenaTransform(Size size, StadiumSpec stadium) {
+    final b = stadium.bounds;
+    final scale =
+        math.min(size.width / b.width, size.height / b.height) * 0.97;
+    return ArenaTransform._(
+        scale,
+        Offset(size.width / 2 - b.center.x * scale,
+            size.height / 2 - b.center.y * scale));
+  }
+
+  ArenaTransform._(this.scale, this.centre);
 
   final double scale;
+
+  /// Where the middle of the platform is.
   final Offset centre;
 
   Offset toPx(Vec2 mm) => centre + Offset(mm.x * scale, mm.y * scale);
@@ -126,7 +137,8 @@ class _ArenaViewState extends State<ArenaView>
           Positioned.fill(
             child: RepaintBoundary(
               child: CustomPaint(
-                  painter: StadiumPainter(c.stadium, tf, widget.palette)),
+                  painter: StadiumPainter(c.stadium, tf, widget.palette,
+                      dishShare: c.config.physics.centerShare)),
             ),
           ),
           Positioned.fill(
@@ -288,51 +300,104 @@ class BeySprite extends StatelessWidget {
 }
 
 class StadiumPainter extends CustomPainter {
-  StadiumPainter(this.stadium, this.tf, this.palette);
+  StadiumPainter(this.stadium, this.tf, this.palette, {this.dishShare = 0.22});
+
+  /// The dish of stadiums that don't set their own (physics.centerShare).
+  final double dishShare;
 
   final StadiumSpec stadium;
   final ArenaTransform tf;
   final ArenaPalette palette;
 
-  Path _path(Polygon p) {
+  Path _line(List<Vec2> points, {bool closed = true}) {
     final path = Path();
-    for (var i = 0; i < p.points.length; i++) {
-      final o = tf.toPx(p.points[i]);
+    for (var i = 0; i < points.length; i++) {
+      final o = tf.toPx(points[i]);
       i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
     }
-    return path..close();
+    if (closed) path.close();
+    return path;
   }
+
+  Path _path(Polygon p) => _line(p.points);
+
+  /// An area with its holes.
+  Path _area(Region r) {
+    final path = Path()
+      ..fillType = r.evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
+    for (final ring in r.rings) {
+      path.addPath(_path(ring), Offset.zero);
+    }
+    return path;
+  }
+
+  /// The platform's outline shrunk to [share]: a height line of the floor.
+  Path _contour(double share) => _line([
+        for (var i = 0; i < 120; i++)
+          () {
+            final d = Vec2.polar(1, i * math.pi / 60);
+            return d * (stadium.rimAt(d) * share);
+          }()
+      ]);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = stadium.radiusMm * tf.scale;
-    // Rails (behind the floor so only the ring shows).
-    if (stadium.rails.isNotEmpty) {
-      final rail = Path()..fillType = PathFillType.evenOdd;
-      for (final p in stadium.rails) {
-        rail.addPath(_path(p), Offset.zero);
-      }
-      canvas.drawPath(rail, Paint()..color = palette.rail);
-    } else {
-      canvas.drawCircle(tf.centre, r * 1.05, Paint()..color = palette.rail);
-    }
-    // Pockets.
-    for (final k in stadium.pockets) {
-      canvas.drawPath(
-          _path(k.shape),
-          Paint()
-            ..color = k.kind == PocketKind.xtreme
-                ? palette.xtremePocket
-                : palette.overPocket);
-    }
-    // Floor: a bowl gradient.
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final platform = _path(stadium.platform);
+
+    // Everything around the platform, then the pockets sunk into it.
     canvas.drawPath(
-      _path(stadium.platform),
-      Paint()
-        ..shader =
-            RadialGradient(colors: [palette.floorCentre, palette.floorEdge])
-                .createShader(Rect.fromCircle(center: tf.centre, radius: r)),
-    );
+        platform,
+        Paint()
+          ..color = palette.barrier
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 14 * tf.scale);
+    for (final k in stadium.pockets) {
+      final path = _path(k.shape);
+      final color = k.kind == PocketKind.xtreme
+          ? palette.xtremePocket
+          : palette.overPocket;
+      canvas.drawPath(path, Paint()..color = color);
+      canvas.drawPath(
+          path, line..color = Color.lerp(color, Colors.white, 0.25)!);
+    }
+
+    // The floor: height lines from the edge down to the dish, so the slant
+    // and the concave middle read at a glance.
+    canvas.save();
+    canvas.clipPath(platform);
+    canvas.drawPath(platform, Paint()..color = palette.floorEdge);
+    const steps = 22;
+    for (var i = steps; i > 0; i--) {
+      final share = i / steps;
+      final h = (stadium.heightAt(Vec2(stadium.rimAt(const Vec2(1, 0)) * share, 0)) /
+              math.max(0.01, stadium.concavity))
+          .clamp(0.0, 1.0);
+      canvas.drawPath(
+          _contour(share),
+          Paint()
+            ..color = Color.lerp(palette.floorCentre, palette.floorEdge, h)!);
+    }
+    final dish = _contour(stadium.floor.dishRadius ?? dishShare);
+    final box = dish.getBounds();
+    // Lit from above: the dish is dark on the near side and light on the
+    // far one, the opposite of a bump.
+    canvas.drawPath(
+        dish,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.black.withValues(alpha: 0.38),
+              Colors.transparent,
+              Colors.white.withValues(alpha: 0.14)
+            ],
+          ).createShader(box));
+    canvas.drawPath(dish, line..color = Colors.white.withValues(alpha: 0.12));
     for (final z in stadium.xtremeZones) {
       canvas.drawPath(_path(z), Paint()..color = palette.xtremeZone);
     }
@@ -343,16 +408,81 @@ class StadiumPainter extends CustomPainter {
     for (final d in stadium.decorations) {
       canvas.drawPath(_path(d), deco);
     }
-    // Barriers: solid, with a lighter edge.
-    final edge = Paint()
-      ..color = Color.lerp(palette.barrier, Colors.white, 0.3)!
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+    canvas.restore();
+
+    _rail(canvas);
+
+    // Barriers and the boundary, with a lighter edge where beys hit.
     for (final b in stadium.barriers) {
-      final path = _path(b);
+      final path = _area(b);
       canvas.drawPath(path, Paint()..color = palette.barrier);
-      canvas.drawPath(path, edge);
+      canvas.drawPath(
+          path,
+          line..color = Color.lerp(palette.barrier, Colors.white, 0.3)!);
     }
+    // The lip of each pocket, where there is no wall.
+    for (final k in stadium.pockets) {
+      canvas.save();
+      canvas.clipPath(_path(k.shape));
+      canvas.drawPath(
+          platform,
+          Paint()
+            ..color = (k.kind == PocketKind.xtreme
+                    ? const Color(0xFFE0453A)
+                    : const Color(0xFFFFB020))
+                .withValues(alpha: 0.7)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5);
+      canvas.restore();
+    }
+  }
+
+  /// The rail lies on top of the platform: a shadow under it, a metal band
+  /// and its teeth.
+  void _rail(Canvas canvas) {
+    final shadow = Paint()..color = Colors.black.withValues(alpha: 0.35);
+    final fill = Paint()..color = palette.rail;
+    final shine = Paint()
+      ..color = Color.lerp(palette.rail, Colors.white, 0.45)!
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final lift = Offset(1.5, 2.5) * math.max(0.5, tf.scale);
+    for (final r in stadium.rails) {
+      final path = _area(r);
+      canvas.drawPath(path.shift(lift), shadow);
+      canvas.drawPath(path, fill);
+      _teeth(canvas, path);
+      canvas.drawPath(path, shine);
+    }
+    for (final (points, closed, width) in stadium.railLines) {
+      final path = _line(points, closed: closed);
+      Paint stroke(Color c, double w) => Paint()
+        ..color = c
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = w;
+      final w = math.max(3.0, width * tf.scale);
+      canvas.drawPath(path.shift(lift), stroke(shadow.color, w));
+      canvas.drawPath(path, stroke(shine.color, w));
+      canvas.drawPath(path, stroke(palette.rail, w * 0.7));
+    }
+  }
+
+  void _teeth(Canvas canvas, Path band) {
+    final rail = stadium.rail;
+    if (rail == null || tf.scale < 0.5) return;
+    canvas.save();
+    canvas.clipPath(band);
+    final tooth = Paint()
+      ..color = Colors.black.withValues(alpha: 0.35)
+      ..strokeWidth = 1.2 * tf.scale;
+    final reach = rail.widthMm + 14;
+    for (var at = 0.0; at < rail.length; at += 5) {
+      final p = rail.pointAt(at), n = rail.tangentAt(at).perp;
+      canvas.drawLine(tf.toPx(p - n * reach), tf.toPx(p + n * reach), tooth);
+    }
+    canvas.restore();
   }
 
   @override

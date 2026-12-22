@@ -254,7 +254,7 @@ class _LaunchMinigameState extends State<LaunchMinigame> {
 
   void _pick(Vec2 mm) {
     final lc = c.config.launch;
-    final max = c.stadium.radiusMm * lc.dropMaxRadius;
+    final max = c.stadium.rimAt(mm) * lc.dropMaxRadius;
     final p = mm.length > max ? mm.normalized * max : mm;
     if (!c.stadium.onPlatform(p)) {
       setState(() => _warn = ArenaText.current.launchOffStadium);
@@ -293,7 +293,8 @@ class _LaunchMinigameState extends State<LaunchMinigame> {
               tf: widget.tf,
               drop: _drop,
               other: _other,
-              maxRadius: c.stadium.radiusMm * c.config.launch.dropMaxRadius,
+              maxRadius: (dir) =>
+                  c.stadium.rimAt(dir) * c.config.launch.dropMaxRadius,
               beyRadius: c.config.physics.beyRadiusMm,
               colour: colour,
               otherColour: const ArenaPalette().side(1 - widget.side),
@@ -355,7 +356,8 @@ class _DropPainter extends CustomPainter {
 
   final ArenaTransform tf;
   final Vec2 drop, other;
-  final double maxRadius, beyRadius;
+  final double Function(Vec2 dir) maxRadius;
+  final double beyRadius;
   final Color colour, otherColour;
 
   @override
@@ -363,9 +365,14 @@ class _DropPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size,
         Paint()..color = Colors.black.withValues(alpha: 0.25));
     // Where drops are allowed.
-    canvas.drawCircle(
-        tf.toPx(Vec2.zero),
-        maxRadius * tf.scale,
+    final area = Path();
+    for (var i = 0; i < 90; i++) {
+      final d = Vec2.polar(1, i * math.pi / 45);
+      final o = tf.toPx(d * maxRadius(d));
+      i == 0 ? area.moveTo(o.dx, o.dy) : area.lineTo(o.dx, o.dy);
+    }
+    canvas.drawPath(
+        area..close(),
         Paint()
           ..color = Colors.white24
           ..style = PaintingStyle.stroke

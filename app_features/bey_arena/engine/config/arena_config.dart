@@ -61,6 +61,7 @@ class PhysicsConfig {
     this.beyRadiusMm = 22,
     this.centerShare = 0.22,
     this.centerBoost = 2.0,
+    this.slant = 0.6,
     this.spinKick = 0.18,
     this.bowlPull = 1100,
     this.airDrag = 0.0006,
@@ -97,6 +98,10 @@ class PhysicsConfig {
   /// concave than the outer bowl: up to [centerBoost] times more pull.
   final double centerShare;
   final double centerBoost;
+
+  /// How evenly the floor around the dish slants: 0 = a round bowl, 1 = a
+  /// straight slant from the edge to the dish (stadium.json can override).
+  final double slant;
 
   /// v5: blade-on-blade friction. A contact also pushes both beys sideways
   /// by the spinning surfaces (equal and opposite, so momentum is kept):
@@ -243,7 +248,12 @@ class XtremeConfig {
     this.grabBase = 0.6,
     this.grabPerDash = 0.25,
     this.railShare = const (0.88, 0.93),
-    this.railHold = 6,
+    this.grabReachMm = 10,
+    this.railHold = 18,
+    this.exitRadiusMm = 70,
+    this.exitAngle = 0.35,
+    this.hotSeconds = 0.35,
+    this.regrabDelay = 0.3,
     this.boostSpeed = 2400,
     this.hitMultiplier = 1.6,
     this.maxDuration = 1.2,
@@ -261,18 +271,32 @@ class XtremeConfig {
   /// Speed along the rail needed to try a catch.
   final double minSpeed;
 
-  /// v5: the rail is a ring ON the platform. Each time a bey touches it the
+  /// The rail lies ON the platform and follows its drawn shape. Each time a bey touches it the
   /// rail catches it with this chance (60%), plus [grabPerDash] × dash/ref
   /// and the bey's xtremeGrab, at most 95%.
   final double grabBase;
   final double grabPerDash;
 
-  /// Rail ring (inner, outer share of the radius) for stadiums without a
-  /// rail or Xtreme layer.
+  /// Where the rail runs (inner, outer share of the way to the edge) in
+  /// stadiums without a rail layer.
   final (double, double) railShare;
 
-  /// How hard a caught bey is held on the ring (1/s).
+  /// How close the tip must get to the rail to catch it (mm, from the
+  /// rail's edge).
+  final double grabReachMm;
+
+  /// How fast a caught bey is drawn onto the rail (1/s).
   final double railHold;
+
+  /// A rail that turns away from the centre tighter than this (a notch)
+  /// throws the bey off, [exitAngle] radians further toward the middle.
+  final double exitRadiusMm;
+  final double exitAngle;
+
+  /// Hits this long after leaving the rail still count as Xtreme hits, and
+  /// the rail can't catch the bey again for [regrabDelay] seconds.
+  final double hotSeconds;
+  final double regrabDelay;
   final double boostSpeed;
   final double hitMultiplier;
   final double maxDuration;

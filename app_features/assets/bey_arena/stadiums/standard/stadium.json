@@ -1,6 +1,8 @@
 {
   "id": "standard",
   "name": "Standard Xtreme",
+  "description": "The classic: a slanted floor, a deep middle, two Over pockets and the Xtreme pocket.",
   "diameterMm": 420,
-  "concavity": 1.0
+  "concavity": 1.0,
+  "floor": { "slant": 0.6, "dish": { "radius": 0.22, "depth": 2.0 } }
 }

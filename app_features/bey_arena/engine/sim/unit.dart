@@ -69,6 +69,12 @@ class BeyUnit {
   double xtremeSign = 1;
   bool wasInXtreme = false;
 
+  /// Seconds left of Xtreme speed after leaving the rail, and before it can
+  /// be caught again.
+  double hotLeft = 0;
+  double railPause = 0;
+  bool get isXtreme => xtremeTime > 0 || hotLeft > 0;
+
   /// One re-entry roll per pocket visit.
   bool pocketRolled = false;
 

@@ -1,12 +1,16 @@
 {
   "id": "obstacles",
   "name": "Obstacle Course",
+  "description": "The standard platform with a sweeper turning around the middle.",
   "diameterMm": 420,
   "concavity": 1.0,
   "barrierRestitution": 0.55,
   "obstructions": {
     "sweeper": {
-      "rotate": { "speed": 60, "pivot": "centre" },
+      "rotate": {
+        "speed": 60,
+        "pivot": "centre"
+      },
       "restitution": 0.8,
       "damage": 2
     }

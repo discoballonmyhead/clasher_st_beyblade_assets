@@ -1,4 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
-  <circle cx="500" cy="500" r="70" fill="none" stroke="#3a4560" stroke-width="6"/>
-  <circle cx="500" cy="500" r="300" fill="none" stroke="#2a3346" stroke-width="3" stroke-dasharray="12 10"/>
+<svg width="978" height="1011" viewBox="0 0 978 1011" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="485.5" cy="439" r="250" stroke="#2A3346" stroke-width="3"/>
 </svg>
