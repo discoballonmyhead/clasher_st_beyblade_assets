@@ -110,6 +110,7 @@ part. Filled cells are what make two attack blades play differently.
 * `Bladers` (parts workbook): the characters who use parts in the show, with two optional pictures (portrait =
   `image`, and `fullBodyImage`). Blades and lock chips list them in `bladerIDs` (`BL1, BL4`); the package has a list.
   Blader pictures aren't counted as missing and aren't put in the image packs (the app loads them from the CDN).
+  The scraper's `bladers:X` target fills this tab and `bladerIDs` from the wiki (see *Scrape*).
 
 ## Start a store
 ```bash
@@ -129,6 +130,7 @@ Then:
 ```bash
 python fandom_scraper.py --target parts:X:ratchets          # one sheet
 python fandom_scraper.py --scope parts --generation X        # all X part sheets, one after another
+python fandom_scraper.py --target bladers:X                   # every Beyblade X character
 python fandom_scraper.py --target products:X --inspect 5      # check how the product list pages are read
 python fandom_scraper.py --target products:X                  # every X release (Takara Tomy + Hasbro lists)
 python fandom_scraper.py --scope products --generation Burst  # another generation's product lists
@@ -140,6 +142,14 @@ python fandom_scraper.py --target tcg:Original:cards          # V-Force TCG card
 python fandom_scraper.py --next      # next unfinished target
 python fandom_scraper.py --status
 ```
+* Bladers (`bladers:X`, wiki category *Beyblade X Characters*: anime, manga and game characters): name, description and
+  pictures go into the `Bladers` tab. A drawing of the whole character becomes the full-body picture, and its head the
+  portrait; a screenshot, manga panel or waist-up drawing is only a portrait. If a crop misses the head, set it in the
+  target's `portrait_crops` (centre x, centre y, size, as fractions of the picture).
+  Each blader is added to `bladerIDs` of the blades they use (every recolor), and of the lock chip for Custom Line
+  beys; borrowed, generic and replica beys are left out. Scrape the parts first: beys that aren't in the workbook
+  can't be linked (they're listed in the log file, and linked by a later run once they are). Run it again for new
+  characters. It fills blanks only, a blader you deleted stays deleted, and a link you removed stays removed.
 * Series detection: every part page is checked for the series it belongs to (Series / System fields, product-code
   prefix BX/UX/CX/RX → X, B → Burst, BB/BBG → Metal, A → Original, then categories). A page listed under X that is
   really Burst (e.g. `Blade - Guilty (Hasbro)`, QuadDrive) goes to that series' sheet (`Parts_Burst_Layers`,

@@ -175,7 +175,7 @@ the Data section all follow it.
 
 ## Scrapers
 
-* **Run**: pick a hobby and generation, tick targets (parts per type, products, cards) and run. Options: pages per
+* **Run**: pick a hobby and generation, tick targets (parts per type, bladers, products, cards) and run. Options: pages per
   target, request budget, delay, skip images, overwrite filled cells (asks first), relist, refetch, list only. The
   log is live; **Stop** finishes the current step and saves, and running again continues.
 * **Target settings**: the wiki categories, title prefixes, exclusions, aliases and extra pages of a target, as JSON.

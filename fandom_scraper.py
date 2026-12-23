@@ -10,6 +10,8 @@ Polite, resumable Beyblade Fandom scraper that fills the three human-managed wor
                             box image, random-booster items (CX-05 01 ... as variants) and contents links
                             + "update" mode: re-reads the lists, then checks codes after the store's last one per
                               series and manufacturer (e.g. BX-57 -> BX-58, BX-59 ...) until a gap
+    beyblade_parts.xlsx     target bladers:X        the characters of the X series into the Bladers tab: name, description,
+                            portrait + full-body picture; their own beys' blades and lock chips get their bladerIDs
     beyblade_tcg.xlsx       target tcg:Original:cards (the V-Force TCG; the X TCG isn't released yet)
 
 The workbooks ARE the store: anything already in them (matched by wiki title, name+code, sku,
@@ -33,6 +35,7 @@ Usage:
     python fandom_scraper.py --update                              # next release codes for every series
     python fandom_scraper.py --update --series BX UX               # only these series
     python fandom_scraper.py --update --series BX --from-code BX-40
+    python fandom_scraper.py --target bladers:X                    # every Beyblade X character
     python fandom_scraper.py --scope tcg
     python fandom_scraper.py --next / --status
 No arguments -> GUI (needs tkinter).
@@ -56,7 +59,9 @@ import requests
 from mwparserfromhell.nodes import Comment, ExternalLink, HTMLEntity, Tag, Template, Text, Wikilink
 from PIL import Image
 
+import beyblade_data
 import beyblade_schema as S
+import blader_pages
 from beyblade_store import Book, norm_name
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -142,6 +147,11 @@ def default_sources():
             "list_page_regex": _PRODUCT_LIST_REGEX.get(gen, ""),
             "fetch_product_pages": True,   # open each product's page: box image, random-booster items, contents
             "categories": [], "title_prefixes": [], "exclude_title_regex": _EXCLUDE, "aliases": {}, "extra_titles": []}
+    # The characters, into the parts workbook's Bladers tab. portrait_crops: where the head is on a full-body
+    # drawing when it isn't found by itself: [centre x, centre y, size] as fractions of the picture.
+    src["bladers:X"] = {"categories": ["Beyblade X Characters"], "category_depth": 0, "title_prefixes": [],
+                        "exclude_title_regex": _EXCLUDE, "aliases": {}, "extra_titles": [],
+                        "portrait_crops": {"Jian Strong": [0.23, 0.27, 0.52], "Karla Konjiki": [0.46, 0.2, 0.78]}}
     # The V-Force TCG (the original series' card game): its card pages are in Category:Cards
     # (Blade Cards, ...). The Beyblade X TCG isn't released yet - add "tcg:X:cards" here when it is.
     src["tcg:Original:cards"] = {"categories": ["Cards"], "category_depth": 1, "title_prefixes": [],
@@ -595,11 +605,11 @@ class PoliteClient:
             pg["categories"] = sorted(set(pg["categories"]))
         return pages
 
-    def resolve_files(self, filenames):
+    def resolve_files(self, filenames, width=None):
         out = {}
         for batch in chunks(sorted(filenames), 50):
             d = self.api_get(action="query", prop="imageinfo", iiprop="url|mime",
-                             iiurlwidth=str(self.p["image_width"]),
+                             iiurlwidth=str(width or self.p["image_width"]),
                              titles="|".join("File:" + f for f in batch))
             for p in d["query"].get("pages", []):
                 info = (p.get("imageinfo") or [None])[0]
@@ -872,6 +882,9 @@ def page_description(wikitext, max_len=500):
     heading), else the first paragraph of a Description / Overview / Features / Design / Gimmick section.
     Never the infobox. None when the page has no prose."""
     code = mwparserfromhell.parse(wikitext or "")
+    for t in code.filter_templates(recursive=False):  # {{Translation|Bird Kazami|kanji|romaji}} -> Bird Kazami
+        if str(t.name).strip().lower() == "translation" and t.params:
+            code.replace(t, str(t.params[0].value))
     secs = code.get_sections(include_lead=True, flat=True)
     if secs:
         lead = secs[0]
@@ -921,7 +934,10 @@ def to_image(content, max_width, fmt="webp"):
     packager copies it as-is) or PNG (for very old Excel versions that can't show WebP)."""
     im = Image.open(io.BytesIO(content))
     im.seek(0)
-    im = im.convert("RGBA")
+    return pil_image(im.convert("RGBA"), max_width, fmt)
+
+
+def pil_image(im, max_width, fmt="webp"):
     if im.width > max_width:
         im = im.resize((max_width, max(1, round(im.height * max_width / im.width))), Image.LANCZOS)
     buf = io.BytesIO()
@@ -1587,6 +1603,25 @@ def target_kind(target):
     return target.split(":")[0]
 
 
+def target_book(target):
+    """The workbook a target is written to: the Bladers tab is in the parts workbook."""
+    kind = target_kind(target)
+    return "parts" if kind == "bladers" else kind
+
+
+def map_blader(gen, title, pg):
+    """A character page -> its Bladers row."""
+    name = re.sub(r"\s*\([^)]*\)\s*$", "", title).strip()
+    desc = page_description(pg.get("wikitext"))
+    # "is a character ..." / ", known as ...": the name was in a template the description leaves out
+    if desc and re.match(r"(is|are|was|were)\b|,", desc):
+        desc = name + ("" if desc.startswith(",") else " ") + desc
+    if desc and desc.startswith(f"{name} a character"):  # the wiki's sentence lacks its "is"
+        desc = desc.replace(f"{name} a", f"{name} is a", 1)
+    row = {"name": name, "hobbyName": S.HOBBY_NAME, "hobbyGeneration": gen, "description": desc}
+    return run_plugin(S.HOBBY_NAME, gen, f"bladers:{gen}", title, {}, row)
+
+
 def target_gen_key(target):
     parts = target.split(":")
     return (parts[1] if len(parts) > 1 else None), (parts[2] if len(parts) > 2 else None)
@@ -1659,7 +1694,7 @@ class Scraper:
 
     def targets(self):
         order = {g: i for i, g in enumerate(["X"] + [g for g in S.GENERATIONS if g != "X"])}
-        kinds = {"parts": 0, "products": 1, "tcg": 2}
+        kinds = {"parts": 0, "bladers": 1, "products": 2, "tcg": 3}
 
         def sort_key(t):
             k = target_kind(t)
@@ -1762,6 +1797,14 @@ class Scraper:
 
     def completeness_report(self, target):
         """How many rows of the sheet still have blanks in the columns that matter."""
+        if target_kind(target) == "bladers":
+            book = self.book("parts")
+            ws = book.named_sheet("Bladers")
+            rows = [(r, x) for r, x in book.rows(ws) if str(x.get("deleted") or "").lower() != "true"]
+            log(f"  Bladers: {len(rows)} rows, {sum(book.has_image(ws, r, 'image') for r, _ in rows)} with a portrait, "
+                f"{sum(book.has_image(ws, r, 'fullBodyImage') for r, _ in rows)} with a full-body picture, "
+                f"{sum(1 for _, x in rows if not x.get('description'))} without a description")
+            return
         if target_kind(target) != "parts":
             return
         gen, key = target_gen_key(target)
@@ -2262,6 +2305,132 @@ class Scraper:
             book.add_log(target, sheet, rid, title, pg.get("url"), pg.get("revid"), files[0] if files else None)
         return f"{'new' if new else 'upd'} {rid} {row.get('cardNumber') or row.get('setName') or row.get('setCode') or ''}"
 
+    # ---- bladers --------------------------------------------------------------------
+    def blader_pictures(self, target, parsed):
+        """{title: (file, (full body, small) or None, (portrait, small))} from each page's first usable picture."""
+        out = {}
+        if self.no_images:
+            return out
+        p = self.cfg["politeness"]
+        fmt = p.get("workbook_image_format", "webp")
+        crops = self.cfg["sources"][target].get("portrait_crops") or {}
+        book = self.book("parts")
+        ws = book.named_sheet("Bladers")
+        width = max(1200, p["image_width"])  # a head cut out of a full-body drawing needs more than the usual size
+        want = OrderedDict()
+        for t, (pg, _, _, files) in parsed.items():
+            r = self.existing_blader(target, t)[1]
+            if r and book.has_image(ws, r, "image"):
+                continue  # keeps the pictures it has
+            want[t] = [norm_file(f) for f, _ in blader_pages.pictures(pg.get("wikitext"))] or files
+        def cache(f):
+            return self._img_cache(f"blader {width} {f}") + ".bin"
+        need = {f for fs in want.values() for f in fs if not any(os.path.exists(cache(x)) for x in fs)}
+        log(f"  pictures: {len(want)} bladers, {sum(1 for fs in want.values() if need & set(fs))} to download")
+        urls = self.client.resolve_files(need, width) if need else {}
+        for i, (t, fs) in enumerate(want.items(), 1):
+            f = next((x for x in fs if os.path.exists(cache(x)) or x in urls), None)
+            if not f:
+                log(f"  picture {i}/{len(want)}: {t} - none on the wiki")
+                continue
+            if not os.path.exists(cache(f)):
+                log(f"  picture {i}/{len(want)}: {f}")
+                raw = self.client.request(urls[f], binary=True, what=f"image {f}")
+                if not raw:
+                    log("    no image data - run again with --refresh-existing later")
+                    continue
+                with open(cache(f) + ".tmp", "wb") as fh:
+                    fh.write(raw)
+                os.replace(cache(f) + ".tmp", cache(f))
+            try:
+                with open(cache(f), "rb") as fh:
+                    full, head = blader_pages.split_picture(fh.read(), crops.get(t))
+                pair = lambda im: tuple(pil_image(im, p[k], fmt) for k in ("image_width", "min_image_width"))
+                out[t] = (f, pair(full) if full else None, pair(head))
+            except Exception as e:
+                log(f"    couldn't read the picture {f}: {e}")
+        return out
+
+    def existing_blader(self, target, title, row=None):
+        """-> (sheet, row number or None, True when an earlier run's row was deleted by hand)"""
+        book = self.book("parts")
+        ws = book.named_sheet("Bladers")
+        hit = book.log_index(target).get(title)
+        if hit:
+            r, x = book.find(ws, lambda x: str(x.get("bladerID")) == str(hit[1]))
+            return ws, r, r is None or str(x.get("deleted") or "").lower() == "true"
+        gen = target_gen_key(target)[0]
+        n = norm_name((row or map_blader(gen, title, {}))["name"])
+        r, x = book.find(ws, lambda x: norm_name(x.get("name")) == n and x.get("hobbyGeneration") in (None, "", gen))
+        return ws, r, bool(r and str(x.get("deleted") or "").lower() == "true")
+
+    def handle_blader(self, target, title, pg, file, full, portrait):
+        """One character page -> their Bladers row. Fills blanks only; a blader you deleted stays deleted."""
+        if not blader_pages.is_blader_page(pg.get("wikitext")):
+            return "skipped: not a character page"
+        book = self.book("parts")
+        row = map_blader(target_gen_key(target)[0], title, pg)
+        ws, r, gone = self.existing_blader(target, title, row)
+        if gone:
+            return "skipped: deleted in the workbook"
+        r, bid, new = book.write(ws, row, "bladerID", "BL", row=r, overwrite=self.overwrite,
+                                 defaults=self.cfg["row_defaults"])
+        for (col, small), pic in zip([S.BLADERS_IMAGE_COLS, *S.BLADERS_EXTRA_IMAGES], (portrait, full)):
+            if pic and not book.has_image(ws, r, col):
+                book.set_image(ws, r, col, pic[0])
+                book.set_image(ws, r, small, pic[1], "min", replace=True)
+        if new or not book.log_index(target).get(title):
+            book.add_log(target, ws.title, bid, title, pg.get("url"), pg.get("revid"), file)
+        has = [w for c, w in (("image", "portrait"), ("fullBodyImage", "full body")) if book.has_image(ws, r, c)]
+        return f"{'new' if new else 'upd'} {bid} {' + '.join(has) or '(no picture)'}"
+
+    def link_bladers(self, target, titles):
+        """Adds each blader to the bladerIDs of the blades they use, and of the lock chip for custom line beys
+        (DranBrave = Dran + Brave). Each link is made once: one you remove stays removed."""
+        gen = target_gen_key(target)[0]
+        book = self.book("parts")
+        sheets = {k: book.part_sheet(gen, k) for k, p in S.GENERATIONS[gen]["parts"].items()
+                  if S.BLADER_IDS in p["columns"]}
+        by_name = {k: {} for k in sheets}
+        for k, ws in sheets.items():
+            for r, x in book.rows(ws):
+                if x.get("name") and str(x.get("deleted") or "").lower() != "true":
+                    by_name[k].setdefault(norm_name(x["name"]), []).append(r)
+        tops = {norm_name(x.get("name")) for k in ("mainBlades", "metalBlades") if k in S.GENERATIONS[gen]["parts"]
+                for _, x in book.rows(book.part_sheet(gen, k))} - {""}
+        chips = by_name.get("lockChips", {})
+        linked = self.kstate(target).setdefault("linked", {})
+        n_rows, users, unknown = 0, set(), []
+        for t in titles:
+            ws, r, gone = self.existing_blader(target, t)
+            if not r or gone:
+                continue
+            bid = str(dict(book.rows(ws))[r]["bladerID"])
+            made = set(linked.get(t, []))
+            for page, shown in blader_pages.own_beys(self.pages[t].get("wikitext")):
+                names = [norm_name(c) for c in blader_pages.bey_name_candidates(page, shown)]
+                blade = next((n for n in names if n in by_name.get("blades", {})), None)
+                chip = next((c for n in names for c in chips if n.startswith(c) and n[len(c):] in tops), None)
+                if not blade and not chip:
+                    unknown.append(f"{t}: {shown}")
+                for k, n in (("blades", blade), ("lockChips", chip)):
+                    for pr in by_name[k].get(n, []) if n else []:
+                        x = dict(book.rows(sheets[k]))[pr]
+                        key = f"{k}:{x['dataID']}"
+                        if key in made:
+                            continue
+                        made.add(key)
+                        ids = beyblade_data.split_ids(x.get(S.BLADER_IDS))
+                        if bid not in ids:
+                            book.write(sheets[k], {S.BLADER_IDS: ", ".join(ids + [bid])}, "dataID", row=pr, overwrite=True)
+                            n_rows += 1
+                            users.add(t)
+            linked[t] = sorted(made)
+        if n_rows:
+            log(f"  linked {len(users)} bladers to the parts they use ({n_rows} links in bladerIDs)")
+        if unknown:
+            log(f"  not linked, the bey isn't in the workbook: {'; '.join(dict.fromkeys(unknown))}", detail=True)
+
     def ensure_tcg_set(self, gen, set_name, set_code):
         """Cards name their set ('Collision', set no. 1) -> make sure TCG_Sets has a row for it."""
         if not (set_name or set_code):
@@ -2288,7 +2457,9 @@ class Scraper:
         """Category / title-prefix listing -> one row per page."""
         kind = target_kind(target)
         st = self.kstate(target)
-        log(f"\n=== {target} -> {os.path.basename(self.book_path(kind))} ===")
+        log(f"\n=== {target} -> {os.path.basename(self.book_path(target_book(target)))} ===")
+        if kind == "bladers":
+            st["titles"] = None  # one request: list again every run, so new characters are always found
         titles = self.list_titles(target)
         if not titles:
             log("  !! nothing listed. Run --find-categories <word> and fix this target's 'categories' / "
@@ -2299,7 +2470,7 @@ class Scraper:
         log(f"  checking the store for {len(titles)} listed pages ...")
         for t in titles:
             ACTIVITY.set("checking store", t)
-            if t in st["done"]:
+            if t in st["done"] and not (kind == "bladers" and self.refresh_existing):
                 continue
             if not self.refresh_existing and kind == "tcg":
                 # parts are skipped only via progress (st["done"] above): every part page is handled once
@@ -2320,6 +2491,8 @@ class Scraper:
             for bi, batch in enumerate(chunks(todo, bs), 1):
                 log(f"\n  --- batch {bi}/{n_batches}: pages {done_n + 1}-{done_n + len(batch)} of {len(todo)} ---")
                 done_n = self.process_batch(target, batch, st, done_n, len(todo))
+            if kind == "bladers":  # everyone, not only this run's: the store may have new blades since
+                self.link_bladers(target, [t for t in titles if t in st["done"] and t in self.pages])
             st["complete"] = all(t in st["done"] for t in titles)
         finally:
             self.save_all()
@@ -2340,6 +2513,18 @@ class Scraper:
                 st["failed"][t] = "page missing"
         if kind == "parts":
             self.fill_from_rendered(target, parsed)
+        if kind == "bladers":
+            pics = self.blader_pictures(target, parsed)
+            for t, (pg, _, _, _) in parsed.items():
+                done_n += 1
+                ACTIVITY.set(f"writing row {done_n}/{total}", t)
+                res = self.handle_blader(target, t, pg, *pics.get(t, (None, None, None)))
+                st["done"][t] = res
+                st["failed"].pop(t, None)
+                log(f"  [{done_n}/{total}] [{res}] {t}")
+                self.checkpoint()
+            self.link_bladers(target, list(parsed))
+            return done_n
         imgs = self.images_for_pages(parsed)
         self._gallery_imgs = {}
         if kind == "parts" and self.cfg["politeness"].get("variant_images", True):
@@ -2666,7 +2851,11 @@ class Scraper:
             for k, v in fields.items():
                 log(f"    {k!r}: {v[:90]}")
             log(f"    images: {files or pg.get('page_image')}")
-            if kind == "parts":
+            if kind == "bladers":
+                log(f"    => {map_blader(target_gen_key(target)[0], t, pg)}")
+                log(f"    pictures: {blader_pages.pictures(pg.get('wikitext'))}")
+                log(f"    own beys: {[b for _, b in blader_pages.own_beys(pg.get('wikitext'))]}")
+            elif kind == "parts":
                 gen, key = target_gen_key(target)
                 log(f"    => {map_part(gen, key, t, fields, src)}")
             elif kind == "products":
@@ -2757,7 +2946,7 @@ def resolve_targets(cfg, a):
 def run_cli(argv):
     ap = argparse.ArgumentParser(description="Polite, resumable Beyblade wiki scraper -> parts/products/tcg workbooks")
     ap.add_argument("--target", action="append", help="e.g. parts:X:blades, products:X, tcg:Original:cards (repeatable)")
-    ap.add_argument("--scope", choices=["parts", "products", "tcg"], help="all targets of one workbook")
+    ap.add_argument("--scope", choices=["parts", "bladers", "products", "tcg"], help="all targets of one kind")
     ap.add_argument("--generation", choices=S.GENERATION_NAMES, help="limit --scope / --update to a generation")
     ap.add_argument("--part", nargs="+", help="with --scope parts: only these part keys")
     ap.add_argument("--key", action="append", help=argparse.SUPPRESS)
@@ -2887,7 +3076,7 @@ def run_gui():
     top.grid(row=0, column=0, sticky="w")
     ttk.Label(top, text="Workbook:").pack(side=tk.LEFT)
     scope = tk.StringVar(value=prefs.get("scope", "parts"))
-    ttk.Combobox(top, textvariable=scope, values=["parts", "products", "tcg"], width=10, state="readonly"
+    ttk.Combobox(top, textvariable=scope, values=["parts", "bladers", "products", "tcg"], width=10, state="readonly"
                  ).pack(side=tk.LEFT, padx=4)
     ttk.Label(top, text="Generation:").pack(side=tk.LEFT, padx=(10, 0))
     gen = tk.StringVar(value=prefs.get("generation", "X"))
