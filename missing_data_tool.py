@@ -695,6 +695,13 @@ def wiki_pages_for(book, sheet, ids):
                 titles.append(str(row[3]).split("#")[0])
                 target = target or row[0]
     part = S.parse_part_sheet(sheet)
+    if sheet == "Bladers":  # rows made by hand: the page is called like the blader
+        known = {str(row[2]) for row in (book.wb["_scrape_log"].iter_rows(min_row=2, values_only=True)
+                                         if "_scrape_log" in book.wb.sheetnames else []) if row and row[1] == sheet}
+        for _, x in book.rows(book.wb[sheet]):
+            if str(x.get(idc)) in want and str(x.get(idc)) not in known and x.get("name"):
+                titles.append(str(x["name"]))
+        return list(OrderedDict.fromkeys(titles)), target or "bladers:X"
     if part and not target:
         target = f"parts:{part[0]}:{part[1]}"
     found = {str(row[2]) for row in (book.wb["_scrape_log"].iter_rows(min_row=2, values_only=True)
@@ -833,11 +840,11 @@ class Engine:
                         last = e.get("at")
         return {"entries": entries, "first": first, "last": last}
 
-    def recover(self):
+    def recover(self, files=None):
         """Replays the unsaved edits of earlier sessions, in order (rows are found by id, so it still lands right
         if rows moved). The replayed edits go into this session's journal; the old files are removed after."""
         done, failed = 0, []
-        files = pending_journals(self.path)
+        files = pending_journals(self.path) if files is None else files
         for jp in files:
             with open(jp, encoding="utf-8") as f:
                 for line in f:
@@ -1477,8 +1484,33 @@ class Engine:
                 "unsavedFromLastTime": self.journal_info(),
                 "customColumns": sum(len(v) for v in self.book.custom_columns().values())}
 
+    def _merge_disk_changes(self):
+        """The file changed after it was opened (a scrape ran, Excel saved it): saving now would drop that. Reads it
+        again and replays this session's edits on top, from the journal."""
+        if not (self.last_saved and os.path.exists(self.path)) or os.path.getmtime(self.path) == self.last_saved:
+            return
+        name, jp, ops = os.path.basename(self.path), journal_path(self.path), []
+        if os.path.exists(jp):
+            with open(jp, encoding="utf-8") as f:
+                ops = [e["op"] for e in map(json.loads, filter(str.strip, f)) if "op" in e]
+        # rows added or removed on both sides can carry the same id, so those edits could land on the wrong row
+        if set(ops) - {"set_values", "set_many", "apply", "set_image"} or (self._undo and not ops):
+            self.last_saved = os.path.getmtime(self.path)  # saving again goes ahead
+            raise RuntimeError(f"Not saved: {name} was changed outside this window since you opened it (by the scraper or "
+                               "Excel?), and your unsaved changes include more than cell and picture edits, so they "
+                               "can't be combined safely. Save again to keep your version instead; the file as it is "
+                               "now goes to backups/ first.")
+        earlier = set(pending_journals(self.path))
+        self.open(self.path)
+        res = self.recover([p for p in pending_journals(self.path) if p not in earlier])
+        self.log(f"{name} was changed outside this window since you opened it: read again, with your "
+                 f"{res['recovered']} unsaved edit(s) on top")
+        for f in res["failed"]:
+            self.log(f"Warning: couldn't redo an edit: {f}")
+
     def save(self):
         if self.book.dirty:
+            self._merge_disk_changes()
             self.book.save()
             self.last_saved = os.path.getmtime(self.path)
         if self.pending_refs:
