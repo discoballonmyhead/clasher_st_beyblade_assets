@@ -27,6 +27,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.utils.units import pixels_to_EMU
 from openpyxl.worksheet.datavalidation import DataValidation
 
+import beyblade_gear as GEAR
 import beyblade_schema as S
 
 HEAD_FILL = {"id": "7F6000", "variant": "806000", "data": "1F3864", "image": "375623", "meta": "595959",
@@ -74,6 +75,9 @@ README = {
         "  splitMode, splitTopDataId, splitBottomDataId   a blade that comes apart: topBottom + the halves' dataIDs.",
         "  abilities       powers in the arena, e.g. harden; magnet(seconds=3). 'none' = no abilities on purpose,",
         "                  empty = not filled in (the arena may give it one). The list is in arena_abilities.json.",
+        "  arenaAttunements  (originals) what the part makes stronger: up to three, separated by commas (fire, rush).",
+        "                  Empty = the game picks three that suit it.",
+        "  arenaMedal      (variants) the medal that unlocks this look, from 1. Empty = the next free one.",
         "",
         "Bladers          the characters who use parts in the show. bladerID = 'BL' + number, name, two optional",
         "                 pictures: image / minifiedImage (portrait) and fullBodyImage / minifiedFullBodyImage.",
@@ -96,9 +100,12 @@ README = {
         "                 Variants: a random booster's individual items, store-exclusive recolors, region versions ->",
         "                 own row with parentProductId = the base productID and variantLabel ('06', 'Hasbro US', 'Black Ver.').",
         "                 manufacturer: Takara-Tomy or Hasbro (same release in both = two rows, one per manufacturer).",
-        "Accessories      launchers, grips, stadiums, cases, tools, winders. dataID = whole number. Same parent/variant rule.",
+        "Launchers        string and winder launchers. dataID = 'LN-' + number (rows that came from Accessories keep their",
+        "Grips            old number); 'GR-' for grips, 'ST-' for stadiums. One id is used once over these three tabs and",
+        "Stadiums         Accessories. Same parent/variant rule. sourceUrl = the page a row was checked against (stays here).",
+        "Accessories      deck boxes, battle passes, cases, tools. dataID = whole number. Same parent/variant rule.",
         "ProductContents  one row per thing inside a product: productID, partType (sheet name, e.g. Parts_X_Blades or",
-        "                 Accessories, TCG_Cards), partDataID (the dataID in that sheet), quantity.",
+        "                 Accessories, Launchers, TCG_Cards), partDataID (the dataID in that sheet), quantity.",
         "StockCombos      the combos that come out of the box: one row per bey in a product (a set with 2 beys = 2 rows).",
         "                 stockComboID = 'SC' + number, productID, name (e.g. 'Dran Sword 3-60F'), then the parts:",
         "                 bladeDataID for a one-piece blade, or lockChipDataID + mainBladeDataID (or overBladeDataID +",
@@ -284,8 +291,8 @@ class Book:
                          "imageUrl": 16, "name": 22, "productName": 34, "description": 40, "edition": 26,
                          "effectText": 50, "setName": 28}.get(col, 13)
                 ws.column_dimensions[get_column_letter(i)].width = width
-                if col in S.DROPDOWNS:
-                    self._validation(ws, i, S.DROPDOWNS[col])
+                if S.dropdown(name, col):
+                    self._validation(ws, i, S.dropdown(name, col))
             ws.freeze_panes = "B2"
             ws.row_dimensions[1].height = 30
         ws = self.wb[name]
@@ -297,8 +304,8 @@ class Book:
                 cell.fill = PatternFill("solid", fgColor=HEAD_FILL["data"])
                 cell.alignment = Alignment(vertical="center", wrap_text=True)
                 ws.column_dimensions[get_column_letter(len(headers) + 1)].width = 13
-                if col in S.DROPDOWNS and "Lists" in self.wb.sheetnames:
-                    self._validation(ws, len(headers) + 1, S.DROPDOWNS[col])
+                if S.dropdown(name, col) and "Lists" in self.wb.sheetnames:
+                    self._validation(ws, len(headers) + 1, S.dropdown(name, col))
                 self.dirty = True
                 self.__dict__.get("_hdr_cache", {}).pop(name, None)
                 self._rows_cache.pop(name, None)
@@ -369,8 +376,14 @@ class Book:
         return None, None
 
     def next_id(self, ws, id_col, prefix=""):
+        tabs = [ws]
+        if ws.title in GEAR.SHARED_IDS:  # launchers, grips, stadiums, accessories: one id is used once over them all
+            tabs = [self.wb[n] for n in GEAR.SHARED_IDS if n in self.wb.sheetnames]
+        if ws.title in GEAR.TABS:
+            return GEAR.next_id(prefix, [row.get(id_col) for t in tabs for _, row in self.rows(t)])
         best = 0
-        for _, row in self.rows(ws):
+        for row in (row for t in tabs for _, row in self.rows(t)
+                    if t is ws or str(row.get(id_col) or "").isdigit()):
             m = re.search(r"(\d+)$", str(row.get(id_col) or ""))
             if m:
                 best = max(best, int(m.group(1)))

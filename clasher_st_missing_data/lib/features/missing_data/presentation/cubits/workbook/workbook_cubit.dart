@@ -193,7 +193,7 @@ class WorkbookCubit extends Cubit<WorkbookState> {
 
   /// Undo labels of steps that delete, restore or renumber rows (see the engine's undo labels).
   static final _movesIds = RegExp(
-    r'^(delete \d+ row|restore \d+ deleted|empty \d+ from|renumber )',
+    r'^(delete \d+ row|restore \d+ deleted|empty \d+ from|renumber |move \d+ rows out of)',
   );
 
   Future<void> undo() async {

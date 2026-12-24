@@ -60,7 +60,7 @@ flowchart TD
 
     subgraph WB [Workbooks: the source of truth, edited by people]
         P[beyblade_parts.xlsx<br/>Parts_Series_Type sheets]
-        PR[beyblade_products.xlsx<br/>Products, Accessories,<br/>ProductContents, CodeSeries]
+        PR[beyblade_products.xlsx<br/>Products, Launchers, Grips, Stadiums,<br/>Accessories, ProductContents, CodeSeries]
         T[beyblade_tcg.xlsx<br/>TCG_Sets, TCG_Cards]
     end
 
@@ -101,7 +101,7 @@ flowchart TD
 |---|---|---|
 | scrape | `python fandom_scraper.py` (GUI) or `--target parts:X:blades ...` | rows and images in the three workbooks, `scrape_state/` (resume point and log) |
 | fill gaps | `python missing_data_tool.py` or the `missing_data_app` | edits, new / deleted rows, id shifts and new columns in the workbooks (each edit stamps `updated_at`); the `_deleted` tab (recently deleted rows with their pictures); the `_edit_log` tab (every change: when, tool, tab, row, field, old → new) and the `_columns` tab (columns added with the tool); a `.bak` on every save |
-| package | `python beyblade_data.py --parts ... --products ... --tcg ... --out data` | `data/<sheet>.json` for every sheet (including new rows and columns, `stockCombos.json` and `bladers.json`), `data/images/<sheet>-<id>[-min].webp` (bladers also `-fullBodyImage[-min]`), `data/models/<sheet>-<id>.glb` (3D models), `manifest.json` (with a `changes` summary), `_images_by_hobby.json`, `_package_diff.json` (rows/columns added, removed or changed since the last package), `_edit_log.json`, `_custom_columns.json`, `_wanted.json` (what's missing per row, for the app's "Help complete the catalog"), and a catalog check report |
+| package | `python beyblade_data.py --parts ... --products ... --tcg ... --out data` | `data/<sheet>.json` for every sheet (including new rows and columns, `stockCombos.json` and `bladers.json`), `data/images/<sheet>-<id>[-min].webp` (bladers also `-fullBodyImage[-min]`), `data/models/<sheet>-<id>.glb` (3D models), `manifest.json` (with a `changes` summary), `_images_by_hobby.json`, `_package_diff.json` (rows/columns added, removed or changed since the last package), `_edit_log.json`, `_custom_columns.json`, `_wanted.json` (what's missing per row, for the app's "Help complete the catalog"), `_arena/arena_parts.json` (upload it in the admin app: Bey Arena > Parts, after the release is out), and a catalog check report |
 | release | `python build_release.py --tag <tag> [--drop-invalid] [--app-assets DIR]` | `_release/<tag>/`: `catalog.zip`, `catalog_manifest.json`, image packs, data packs, `packs.json` (and the bundled catalog in `DIR`) |
 | check only | `python catalog_check.py --data data` | a report; exits 1 when the app would reject or break on the data |
 
@@ -109,7 +109,8 @@ What the packager does on the way out:
 * rows marked `deleted` are left out;
 * ids become text (`65` becomes `"65"`), the shape your models read;
 * `ProductContents.partType` becomes the key the app resolves (`Parts_X_Blades` becomes `blades`, `Accessories`
-  becomes `accessories`);
+  becomes `accessories`, for launchers, grips and stadiums too);
+* launchers, grips and stadiums are written to their own files, with copies in `accessories.json` for older app versions;
 * X parts keep their file names (`blades.json` ...). Other series are prefixed (`burstLayers.json`) and ignored by
   the app for now;
 * columns added with the missing data tool are written like any other field. The app reads only the fields its models

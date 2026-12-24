@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/services/data_change_notifier.dart';
 import '../../../../../core/settings/app_settings.dart';
 import '../../../domain/entities/field_info.dart';
+import '../../../domain/entities/open_point.dart';
 import '../../../domain/entities/row.dart';
 import '../../../domain/usecases/sheet_usecases.dart';
 import 'sheet_state.dart';
@@ -14,10 +15,12 @@ class SheetCubit extends Cubit<SheetState> {
   SheetCubit({
     required AnalyzeSheet analyze,
     required ListRows listRows,
+    required GetOpenPoints openPoints,
     required DataChangeNotifier changes,
     required AppSettings settings,
   }) : _analyze = analyze,
        _listRows = listRows,
+       _openPoints = openPoints,
        _settings = settings,
        super(
          SheetState(
@@ -38,9 +41,11 @@ class SheetCubit extends Cubit<SheetState> {
 
   final AnalyzeSheet _analyze;
   final ListRows _listRows;
+  final GetOpenPoints _openPoints;
   final AppSettings _settings;
   late final StreamSubscription<DataChange> _sub;
   Timer? _debounce;
+  int _asked = 0;
 
   Future<void> selectSheet(String sheet) async {
     emit(
@@ -58,8 +63,14 @@ class SheetCubit extends Cubit<SheetState> {
   Future<void> refresh() async {
     final sheet = state.sheet;
     if (sheet == null) return;
+    final ask = ++_asked;
+    bool stale() => isClosed || ask != _asked || sheet != state.sheet; // another tab or filter was picked meanwhile
     emit(state.copyWith(loading: true));
     final a = await _analyze(sheet, scope: state.scope);
+    final p = (await _openPoints(sheet)).valueOrNull ?? const <OpenPoint>[];
+    if (stale()) return;
+    // the last row of a kind was fixed: show every row again
+    final point = p.any((e) => e.code == state.point) ? state.point : null;
     final r = await _listRows(
       sheet,
       field: state.field,
@@ -67,12 +78,15 @@ class SheetCubit extends Cubit<SheetState> {
       sort: state.sort,
       scope: state.scope,
       generation: state.generation,
+      point: point,
     );
-    if (sheet != state.sheet) return; // tab changed meanwhile
+    if (stale()) return;
     emit(
       state.copyWith(
         loading: false,
         analysis: a.valueOrNull,
+        points: p,
+        point: () => point,
         rows: r.valueOrNull?.rows,
         total: r.valueOrNull?.total,
         error: a.fold(
@@ -84,7 +98,13 @@ class SheetCubit extends Cubit<SheetState> {
   }
 
   Future<void> selectField(String? field) async {
-    emit(state.copyWith(field: () => field, selected: const {}));
+    emit(state.copyWith(field: () => field, point: () => null, selected: const {}));
+    await refresh();
+  }
+
+  /// Only rows with this kind of open point; picking the current one again shows every row.
+  Future<void> selectPoint(String code) async {
+    emit(state.copyWith(point: () => code == state.point ? null : code, field: () => null, selected: const {}));
     await refresh();
   }
 
@@ -149,13 +169,14 @@ class SheetCubit extends Cubit<SheetState> {
     if (to != at) focus(state.rows[to].id);
   }
 
-  /// Focus the next row (after the focused one) that still misses something.
+  /// Focus the next row (after the focused one) that still misses something; while an open point is picked,
+  /// the next row that has it.
   void nextGap() {
     if (state.rows.isEmpty) return;
     final start = state.rows.indexWhere((r) => r.id == state.focusedId) + 1;
     for (var i = 0; i < state.rows.length; i++) {
       final r = state.rows[(start + i) % state.rows.length];
-      if (r.missing.isNotEmpty && r.id != state.focusedId) {
+      if ((r.missing.isNotEmpty || state.point != null) && r.id != state.focusedId) {
         focus(r.id);
         return;
       }

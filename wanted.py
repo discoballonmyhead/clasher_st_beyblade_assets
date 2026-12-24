@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import beyblade_arena as ARENA
+import beyblade_gear as GEAR
 import beyblade_schema as S
 
 # never asked from the public: ids, links between rows, bookkeeping, things only the data team sets
@@ -30,11 +31,13 @@ NEVER_ASK = {
     "cardNumber", "productType", "accessoryType", "subType", S.CREDITS, S.MODEL_3D, S.BLADER_IDS,
     "integratedRatchet", "requiresSimpleRatchet", "simpleRatchet", "twoStat", S.DYNAMIC_STAT,
     # arena ratings and powers are a game decision; measured sizes may be asked (if the profile counts them)
+    GEAR.SOURCE_URL, GEAR.COPY_MARK, "arenaStadiumId",
     *(ARENA.ALL_COLUMNS - {"diameterMm", "tipWidthMm", "tipShape", "contactPoints"}),
 }
 NUMERIC = {"mass", "attack", "defense", "stamina", "height", "dash", "burstRes", "heightMm", "protrusions", "itemCost",
-           "cardCount", "cost", "power", "battleEdge", "spinStrength", "diameterMm", "tipWidthMm", "contactPoints"}
-UNITS = {"mass": "g", "heightMm": "mm", "diameterMm": "mm", "tipWidthMm": "mm"}
+           "cardCount", "cost", "power", "battleEdge", "spinStrength", "diameterMm", "tipWidthMm", "contactPoints",
+           "pullLengthMm", "overPockets", "xtremePockets", "players"}
+UNITS = {"mass": "g", "heightMm": "mm", "diameterMm": "mm", "tipWidthMm": "mm", "pullLengthMm": "mm"}
 DATES = {"releaseDate"}
 HINTS = {
     "mass": "Weight in grams, e.g. 34.6",
@@ -44,6 +47,13 @@ HINTS = {
     "releaseDate": "First release date (YYYY-MM-DD)",
     "itemCost": "Price when released (number only)",
     "description": "A short description",
+    "launcherType": "string = pull cord, winder = ripcord strip",
+    "pullLengthMm": "Length of the cord or the winder strip",
+    "gripStyle": "Shape in the hand",
+    "fits": "The launcher types it attaches to: string, winder",
+    "shape": "Outline of the battle floor",
+    "players": "How many can launch at once",
+    "takesGrip": "Can a grip be attached?",
 }
 # picture fields people can send: the main one on every tab with pictures, plus a blader's full body
 PICTURES = {"image": "Picture", "fullBodyImage": "Full-body picture"}
@@ -77,7 +87,7 @@ def _sheet_targets():
 def _askable(sheet, columns):
     """The columns of a sheet the public may fill: counted by the packaging profile, not NEVER_ASK."""
     import missing_data_tool as M   # the same optional list the missing data tool uses
-    optional = set(M.OPTIONAL) | M.later_stats_optional(sheet)
+    optional = M.optional_columns(sheet)
     for c, rule in S.column_rules(sheet).items():
         if rule.get("criticality") == "optional":
             optional.add(c)
@@ -95,6 +105,8 @@ def _field_meta(name, choices_for):
         meta["type"] = "number"
     elif name in DATES:
         meta["type"] = "date"
+    elif name == "takesGrip":
+        meta["type"], meta["choices"] = "choice", ["yes", "no"]
     elif name in choices_for:
         meta["type"] = "choice"
         meta["choices"] = choices_for[name]
@@ -126,7 +138,7 @@ def build(sheets):
         used = set()
         for r in rows:
             rid = r.get(idf)
-            if _blank(rid):
+            if _blank(rid) or r.get(GEAR.COPY_MARK):  # asked for on its own sheet
                 continue
             missing = [f for f in fields if _blank(r.get(f))]
             for p in pictures:

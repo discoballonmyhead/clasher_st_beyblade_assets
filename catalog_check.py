@@ -24,16 +24,18 @@ import sys
 from pathlib import Path
 
 import beyblade_arena as ARENA
+import beyblade_gear as GEAR
 import beyblade_schema as S
+import part_family as FAMILY
 
 # AppConstants.trackedBeyBladeData - the sheets the app requires, in its parser's order.
 APP_PART_SHEETS = ["blades", "ratchets", "bits", "lockChips", "overBlades", "metalBlades", "mainBlades",
                    "assistBlades"]
 APP_SHEETS = APP_PART_SHEETS + ["products", "accessories", "productContents"]
 # Read when present, never required (kOptionalCatalogSheets in the app).
-OPTIONAL_SHEETS = ["tcgCards", "tcgSets", "codeSeries", "stockCombos", "bladers"]
+OPTIONAL_SHEETS = ["tcgCards", "tcgSets", "codeSeries", "stockCombos", "bladers", *GEAR.JSON_SHEETS]
 # Optional sheets the beyblade feature parses with requiredString(): an empty required field breaks the sheet.
-STRICT_OPTIONAL = {"stockCombos", "bladers"}
+STRICT_OPTIONAL = {"stockCombos", "bladers", *GEAR.JSON_SHEETS}
 # Part types a ProductContents row may point at, as the app resolves them.
 CONTENT_TYPES = set(APP_PART_SHEETS) | {"accessories"}
 # Every other generation's part sheet key (burstLayers, metalFightFusionWheels ...): valid in the workbook, not
@@ -126,12 +128,14 @@ def check(sheets):
 
 def _check_references(sheets, r):
     ids = {n: {str(x.get("dataID")) for x in sheets.get(n, []) if isinstance(x, dict)}
-           for n in APP_PART_SHEETS + ["accessories"]}
+           for n in APP_PART_SHEETS + ["accessories", *GEAR.JSON_SHEETS]}
     for n in APP_PART_SHEETS + ["accessories"]:
         for row in sheets.get(n, []):
             parent = row.get("parentPartId")
-            if not _blank(parent) and str(parent) not in ids[n]:
+            if n not in FAMILY.SHEETS and not _blank(parent) and str(parent) not in ids[n] \
+                    and not row.get(GEAR.COPY_MARK):
                 r.warn(n, row.get("dataID"), f"parentPartId {parent} is not in {n}")
+    ids["accessories"] = ids["accessories"].union(*(ids[n] for n in GEAR.JSON_SHEETS))  # the app merges the four
     products = {str(x.get("productID")) for x in sheets.get("products", [])}
     for i, row in enumerate(sheets.get("productContents", [])):
         pt, pid, did = row.get("partType"), str(row.get("productID")), str(row.get("partDataID"))
@@ -150,6 +154,8 @@ def _check_references(sheets, r):
     _check_models(sheets, r)
     _check_stats(sheets, r)
     _check_arena(sheets, r)
+    _check_gear(sheets, r)
+    _check_families(sheets, r)
 
 
 def _check_stock_combos(sheets, ids, products, r):
@@ -243,6 +249,42 @@ def _check_arena(sheets, r):
     if ARENA.app_copy_differs():
         r.warn("arena", None, "app_features/assets/bey_arena/config/abilities.json differs from "
                               "arena_abilities.json - copy the root file over it")
+
+
+def _check_gear(sheets, r):
+    """Launchers, grips and stadiums: one list in the app together with the accessories, so an id is used once."""
+    owner = {str(x.get("dataID")): "accessories" for x in sheets.get("accessories", []) if not x.get(GEAR.COPY_MARK)}
+    kinds = {str(x.get("dataID")): x.get("accessoryType") for x in sheets.get("accessories", [])}
+    for n in GEAR.JSON_SHEETS:
+        for i, row in enumerate(sheets.get(n) or []):
+            rid = str(row.get("dataID"))
+            if rid in owner and not (owner[rid] == "accessories" and kinds.get(rid) == GEAR.TYPE_OF[n]):
+                r.error(n, i, rid, f"this dataID is also used in {owner[rid]} - the app keeps them in one list")
+            owner[rid] = n
+            for c, info in GEAR.fields(n).items():
+                if info["kind"] in ("id", "text", "link"):
+                    continue
+                value = ", ".join(map(str, row[c])) if isinstance(row.get(c), list) else row.get(c)
+                problem = ARENA.clean_as(info, value)[1]
+                if problem:
+                    r.warn(n, rid, f"{c}: {problem}")
+            empty = [c for c in GEAR.SHOULD_HAVE[n] if not row.get(c)]
+            if empty:
+                r.warn(n, rid, f"no {', '.join(empty)} - the app can't sort it properly")
+
+
+def _check_families(sheets, r):
+    """Originals and variants that don't fit together, one line per kind (row by row: Clasher Studio, Open points)."""
+    for n in FAMILY.SHEETS:
+        rows = sheets.get(n)
+        if not isinstance(rows, list) or not rows:
+            continue
+        found = FAMILY.open_points(n, [x for x in rows if isinstance(x, dict)])
+        for e in FAMILY.summary(found):
+            if e["error"]:
+                ids = [i for i, ps in found.items() if any(p["code"] == e["code"] for p in ps)]
+                r.warn(n, None, f"{e['title'][:1].lower()}{e['title'][1:]}: {len(ids)} rows (#"
+                                + ", #".join(ids[:8]) + (" ..." if len(ids) > 8 else "") + ")")
 
 
 def _check_models(sheets, r):

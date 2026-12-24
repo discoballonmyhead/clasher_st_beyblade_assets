@@ -14,7 +14,16 @@ enum FieldKind {
   integer,
   rating,
   part,
-  abilities;
+  abilities,
+
+  /// Several of a list, comma-separated in the cell.
+  choices,
+
+  /// YYYY-MM-DD
+  date,
+
+  /// A web address.
+  link;
 
   static FieldKind of(Object? name) => values.firstWhere((k) => k.name == '$name', orElse: () => text);
 }
@@ -46,6 +55,8 @@ class FieldInfo extends Equatable {
     this.max,
     this.step,
     this.choices = const [],
+    this.choiceLabels = const {},
+    this.only,
     this.required = false,
     this.essential = false,
   });
@@ -59,9 +70,22 @@ class FieldInfo extends Equatable {
   final String hint;
   final String unit;
   final double? min;
+
+  /// The highest number; for [FieldKind.choices] how many can be picked.
   final double? max;
   final double? step;
   final List<String> choices;
+
+  /// How a choice reads ('fire' -> 'Fire power'); a choice without one is shown as it is.
+  final Map<String, String> choiceLabels;
+
+  /// 'original' or 'variant': the only rows this column is for; null = every row.
+  final String? only;
+
+  String choiceLabel(String choice) => choiceLabels[choice] ?? choice;
+
+  /// Whether a row uses this column: some are only for originals, some only for variants.
+  bool suits({required bool variant}) => only == null || only == (variant ? 'variant' : 'original');
 
   /// The catalog needs it.
   final bool required;
@@ -71,7 +95,7 @@ class FieldInfo extends Equatable {
 
   @override
   List<Object?> get props =>
-      [name, label, kind, group, hint, unit, min, max, step, choices, required, essential];
+      [name, label, kind, group, hint, unit, min, max, step, choices, choiceLabels, only, required, essential];
 }
 
 /// A number an ability can be given (seconds, pull ...).

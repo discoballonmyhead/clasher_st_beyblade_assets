@@ -4,6 +4,7 @@ import '../../../../core/bridge/engine_bridge.dart';
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/field_info.dart';
 import '../../domain/entities/fill_proposal.dart';
+import '../../domain/entities/open_point.dart';
 import '../../domain/entities/row.dart';
 import '../../domain/entities/row_lifecycle.dart';
 import '../../domain/entities/sheet_analysis.dart';
@@ -78,11 +79,23 @@ class MissingDataRepositoryImpl implements MissingDataRepository {
     RowSort sort = RowSort.sheet,
     GapScope scope = GapScope.usual,
     String? generation,
+    String? point,
   }) => _guard(
     () async => rowsPageFromJson(
-      await _ds.rows(sheet, field, query, sort, scope, generation),
+      await _ds.rows(sheet, field, query, sort, scope, generation, point),
     ),
   );
+
+  @override
+  Future<Result<List<OpenPoint>>> openPoints(String sheet) =>
+      _guard(() async => [for (final p in await _ds.points(sheet)) openPointFromJson(p)]);
+
+  @override
+  Future<Result<List<FillProposal>>> pointFixes(String sheet, String code) =>
+      _guard(() async => [for (final p in await _ds.pointFixes(sheet, code)) proposalFromJson(p)]);
+
+  @override
+  Future<Result<GearMove>> moveGear() => _guard(() async => gearMoveFromJson(await _ds.moveGear()));
 
   @override
   Future<Result<RowDetail>> row(String sheet, String id) =>

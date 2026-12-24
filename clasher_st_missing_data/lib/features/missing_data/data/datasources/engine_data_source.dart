@@ -55,6 +55,7 @@ class EngineDataSource {
     RowSort sort,
     GapScope scope, [
     String? generation,
+    String? point,
   ]) => _map('rows', {
     'sheet': sheet,
     'field': field,
@@ -62,7 +63,16 @@ class EngineDataSource {
     'sort': sort.name,
     ..._scope(scope),
     'generation': generation,
+    'point': ?point,
   });
+  Future<List<Json>> points(String sheet) async => [
+    for (final p in (await _call('points', {'sheet': sheet}) as List)) Map<String, dynamic>.from(p as Map),
+  ];
+  Future<List<Json>> pointFixes(String sheet, String code) async => [
+    for (final p in (await _call('pointFixes', {'sheet': sheet, 'code': code}) as List))
+      Map<String, dynamic>.from(p as Map),
+  ];
+  Future<Json> moveGear() => _map('moveGear');
   Future<Json> row(String sheet, String id) =>
       _map('row', {'sheet': sheet, 'id': id});
   Future<Json> set(String sheet, String id, Map<String, String> values) =>

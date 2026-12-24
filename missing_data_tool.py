@@ -34,6 +34,8 @@ CLI:  python missing_data_tool.py report --workbook beyblade_parts.xlsx [--sheet
       python missing_data_tool.py wiki   --workbook beyblade_parts.xlsx --sheet Parts_X_Blades [--ids 65 72] [--limit 20]
       python missing_data_tool.py add-column --workbook beyblade_parts.xlsx --sheet Parts_X_Bits --name tipShape [--optional] [--inherit] [--default x]
       python missing_data_tool.py add-row    --workbook beyblade_parts.xlsx --sheet Parts_X_Blades [--variant-of 65 | --copy-of 65] [--set name=Foo]
+      python missing_data_tool.py points     --workbook beyblade_parts.xlsx [--sheet ...] [--fix label [--dry-run]]
+      python missing_data_tool.py move-gear  --workbook beyblade_products.xlsx   (Accessories -> Launchers, Grips, Stadiums)
       python missing_data_tool.py log        --workbook beyblade_parts.xlsx [--sheet ...] [--limit 50]
       python missing_data_tool.py inspect    --workbook beyblade_parts.xlsx [--from data]     (read-only)
       python missing_data_tool.py delete-row --workbook beyblade_parts.xlsx --sheet Parts_X_Blades --id 66 [72 ...]
@@ -60,7 +62,9 @@ from datetime import datetime, timezone
 from PIL import Image
 
 import beyblade_arena as ARENA
+import beyblade_gear as GEAR
 import beyblade_schema as S
+import part_family as FAMILY
 from beyblade_store import Book, norm_name
 
 FULL_SIZE, MIN_SIZE, WEBP_QUALITY = 600, 128, 85
@@ -83,6 +87,13 @@ def later_stats_optional(json_sheet):
     return LATER_STATS - STATS_ALWAYS.get(json_sheet or "", set())
 
 
+def optional_columns(json_sheet):
+    """Columns that may stay empty on this sheet, before the packaging profile has its say."""
+    own = GEAR.fields(json_sheet)
+    return ((OPTIONAL | later_stats_optional(json_sheet)) - {c for c, f in own.items() if f["essential"]}
+            | GEAR.optional(json_sheet))
+
+
 # Fields a variant shares with its parent
 INHERIT = {"name", "type", "spinDir", "attack", "defense", "stamina", "height", "mass", "wbolegality", "system",
            S.DYNAMIC_STAT, S.DUAL_MODE,
@@ -95,13 +106,22 @@ INHERIT = {"name", "type", "spinDir", "attack", "defense", "stamina", "height", 
            "setCode", "setName", "cardNumber", "subtitle", "cardType", "attribute", "cost", "power",
            "battleEdge", "spinStrength", "effectText", "loreText",
            # the arena: a recolor is shaped like its base part (split halves are other rows, so those stay)
-           *(ARENA.ALL_COLUMNS - set(ARENA.SPLIT_IDS))}
+           *(ARENA.ALL_COLUMNS - ARENA.OWN_COLUMNS)}
 # Fields that don't change between releases of the same part
 STABLE = {"type", "spinDir", "attack", "defense", "stamina", "height", "wbolegality", "system", "layerComponent",
           S.DYNAMIC_STAT, S.DUAL_MODE,
           S.SIMPLE_RATCHET, S.REQUIRES_SIMPLE_RATCHET,
           "movementStyle", "baseName", "protrusions", "heightMm", "dash", "burstRes", "discType",
-          *(ARENA.ALL_COLUMNS - set(ARENA.SPLIT_IDS))}
+          *(ARENA.ALL_COLUMNS - ARENA.OWN_COLUMNS)}
+
+
+def shared_columns(json_sheet):
+    """(what a variant copies from its original, what rows of one name agree on)"""
+    if json_sheet in GEAR.JSON_SHEETS:
+        return GEAR.SHARED | {"hobbyName", "hobbyGeneration", "name"}, GEAR.SHARED - {"mass"}
+    return INHERIT, STABLE
+
+
 PARENT_LINKS = {"parentPartId", "parentCardId", "parentProductId", "parentSetId", "variantLabel"}
 PARENT_COL = {"dataID": ("parentPartId", "parentCardId"), "productID": ("parentProductId",),
               "setID": ("parentSetId",)}
@@ -166,8 +186,7 @@ def expected_fields(book, sheet, include_optional=False):
     idc, img, mini = sheet_info(sheet)
     pics = all_image_cols(sheet)
     cols = [c for c in book.headers(book.wb[sheet]) if c not in (idc, img, mini) and c not in pics]
-    optional = OPTIONAL | {c for c, m in custom_columns(book, sheet).items() if m["optional"]}
-    optional |= later_stats_optional(json_name(sheet))
+    optional = optional_columns(json_name(sheet)) | {c for c, m in custom_columns(book, sheet).items() if m["optional"]}
     # the packaging profile decides when it says something (Studio -> Publish -> Packaging)
     for c, rule in S.column_rules(json_name(sheet) or "").items():
         crit = rule.get("criticality")
@@ -212,12 +231,15 @@ def cell_value(field, v):
     return v
 
 
-def arena_value(sheet, field, v):
-    """An arena column's value in its stored form. ValueError says what the column takes."""
-    v, problem = ARENA.clean(json_name(sheet), field, v)
+def stored_value(sheet, field, v):
+    """What a typed value is stored as on this tab. ValueError says what the column takes."""
+    info = S.typed_fields(json_name(sheet)).get(field)
+    if info is None or info["kind"] == "id":
+        return cell_value(field, v)
+    v, problem = ARENA.clean_as(info, v)
     if problem:
         raise ValueError(problem)
-    return v
+    return parse_value(v) if info["kind"] == "text" and isinstance(v, str) else v
 
 
 def arena_missing(sheet, row):
@@ -326,6 +348,10 @@ def propose_fills(book, sheet, parent=True, siblings=True, derive=True, arena=Fa
                     p, h = _ratchet_from_name(x.get("name"))
                     add(r, x, "protrusions", p, "derive: from the name")
                     add(r, x, "heightMm", h, "derive: from the name")
+            elif sheet in GEAR.TABS:
+                add(r, x, "hobbyName", S.HOBBY_NAME, "derive")
+                for f, v in GEAR.from_name(json_name(sheet), x.get("name")):
+                    add(r, x, f, v, "derive: the name says so")
             elif sheet in ("Products", "Accessories"):
                 add(r, x, "hobbyName", S.HOBBY_NAME, "derive")
                 manu = x.get("manufacturer")
@@ -341,7 +367,7 @@ def propose_fills(book, sheet, parent=True, siblings=True, derive=True, arena=Fa
             p = by_id.get(str(pid)) if pid is not None else None
             if p is None:
                 continue
-            inherit = INHERIT | {c for c, m in custom_columns(book, sheet).items() if m["inherit"]}
+            inherit = shared_columns(json_name(sheet))[0] | {c for c, m in custom_columns(book, sheet).items() if m["inherit"]}
             for f in sorted(inherit):
                 if f == "name" and not blank(x.get("name")):
                     continue
@@ -354,7 +380,7 @@ def propose_fills(book, sheet, parent=True, siblings=True, derive=True, arena=Fa
         for (name, _), members in groups.items():
             if not name or len(members) < 2:
                 continue
-            for f in sorted(STABLE):
+            for f in sorted(shared_columns(json_name(sheet))[1]):
                 have = [x.get(f) for _, x in members if not blank(x.get(f))]
                 vals = {str(v).strip().lower(): v for v in have}
                 if len(vals) == 1:
@@ -363,8 +389,9 @@ def propose_fills(book, sheet, parent=True, siblings=True, derive=True, arena=Fa
                         add(r, x, f, v, f"same name: {len(have)} other row(s) say so, none disagree")
 
     if arena:
+        game = FAMILY.suggestions(json_name(sheet), [x for _, x in rows])
         for r, x in rows:
-            for f, v, why in ARENA.suggestions(json_name(sheet), x):
+            for f, v, why in ARENA.suggestions(json_name(sheet), x) + game.get(FAMILY._s(x.get(idc)), []):
                 add(r, x, f, v, why)
     return out
 
@@ -404,7 +431,8 @@ def load_package(data_dir, sheet):
     if not path or not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
-        return {str(r.get(idc)).strip(): r for r in json.load(f) if not blank(r.get(idc))}
+        return {str(r.get(idc)).strip(): r for r in json.load(f)
+                if not blank(r.get(idc)) and not r.get(GEAR.COPY_MARK)}
 
 
 def restore_value(field, v):
@@ -625,7 +653,7 @@ def set_value(book, sheet, row_id, field, value):
     hdr = book.headers(ws)
     if field not in hdr:
         raise ValueError(f"{sheet} has no column '{field}'")
-    ws.cell(r, hdr[field]).value = arena_value(sheet, field, cell_value(field, value))
+    ws.cell(r, hdr[field]).value = stored_value(sheet, field, value)
     book.touch(ws, r)
     return r
 
@@ -743,7 +771,7 @@ def wiki_fill(book_path, sheet, ids, limit=None, log=print, stop_event=None, cfg
 # ── recovery journal: unsaved edits survive a closed window, a crash or a power cut ──
 
 JOURNALED = ("set_values", "set_many", "apply", "set_image", "add_column", "add_row", "undo", "restore", "delete_rows",
-             "restore_deleted", "purge_deleted", "renumber")
+             "restore_deleted", "purge_deleted", "renumber", "move_gear")
 
 
 def _jsonable(v):
@@ -993,12 +1021,12 @@ class Engine:
             if sr is None:
                 raise ValueError(f"No row {copy_from} in {sheet}")
             src = dict(self.book.rows(ws))[sr]
-            skip = {idc, "updated_at", "deleted"}
+            skip = {idc, "updated_at", "deleted", ARENA.MEDAL}
             if mode == "copy":
                 vals.update({k: v for k, v in src.items() if k not in skip and not blank(v)})
                 note = f"copy of #{copy_from}"
             else:
-                share = INHERIT | {"manufacturer"} | {c for c, m in custom_columns(self.book, sheet).items()
+                share = shared_columns(json_name(sheet))[0] | {"manufacturer"} | {c for c, m in custom_columns(self.book, sheet).items()
                                                      if m["inherit"]}
                 vals.update({k: v for k, v in src.items() if k in share and not blank(v)})
                 pcol = next((c for c in PARENT_COL.get(idc, ()) if c in hdr), None)
@@ -1006,7 +1034,7 @@ class Engine:
                     vals[pcol] = src.get(pcol) if not blank(src.get(pcol)) else src.get(idc)
                 note = f"variant of #{vals.get(pcol, copy_from)}"
         for k, v in (values or {}).items():
-            vals[k] = arena_value(sheet, k, cell_value(k, v))
+            vals[k] = stored_value(sheet, k, v)
         if blank(vals.get(idc)):
             vals.pop(idc, None)  # next free id
         r, rid, _ = self.book.write(ws, vals, id_col=idc, id_prefix=prefix)
@@ -1154,7 +1182,106 @@ class Engine:
                      [{"action": "purge_deleted", "note": f"{len(rows)} deleted row(s) removed for good"}])
         return {"purged": len(rows)}
 
+    # ---- launchers, grips and stadiums out of the Accessories tab ----------------
+    def movable_gear(self):
+        """[(row, values, tab)] of Accessories rows that belong in the Launchers, Grips or Stadiums tab."""
+        if "Accessories" not in self.book.wb.sheetnames:
+            return []
+        kinds = {k.lower(): tab for k, tab in GEAR.TAB_OF.items() if tab in self.book.wb.sheetnames}
+        return [(r, x, kinds[str(x.get("accessoryType")).strip().lower()])
+                for r, x in self.book.rows(self.book.wb["Accessories"])
+                if str(x.get("accessoryType")).strip().lower() in kinds and not is_deleted(x)]
+
+    @_journaled
+    def move_gear(self):
+        """Moves them there: same ids (so ProductContents still fits), same pictures, plus what the name says
+        outright (winder, left ...). One undo step. -> {"moved": {tab: n}, "left": [what has no column there]}"""
+        src = self.book.wb["Accessories"] if "Accessories" in self.book.wb.sheetnames else None
+        rows = self.movable_gear()
+        changes, entries, moved, left = [], [], OrderedDict(), []
+        pics = self.book.image_index(src) if rows else {}
+        hdr = self.book.headers(src) if rows else {}
+        for r, x, tab in rows:
+            ws, rid = self.book.wb[tab], x.get("dataID")
+            if blank(rid) or any(find_row(self.book, t, rid) is not None for t in GEAR.TABS
+                                 if t in self.book.wb.sheetnames):
+                left.append(f"#{rid} {x.get('name') or ''}: no id, or the id is already used in a new tab, so not moved")
+                continue
+            own = self.book.headers(ws)
+            vals = {k: v for k, v in x.items() if k in own and k != "updated_at" and not blank(v)}
+            for k, v in GEAR.from_name(json_name(tab), f"{x.get('name') or ''} {x.get('subType') or ''}"):
+                vals.setdefault(k, v)
+            lost = {k: v for k, v in x.items() if k not in own and k not in ("accessoryType", "updated_at", "region",
+                                                                             "currency") and not blank(v)}
+            if lost:
+                left.append(f"#{rid} {x.get('name') or ''}: " + ", ".join(f"{k} = {v}" for k, v in lost.items()))
+            nr, _, _ = self.book.write(ws, vals, id_col="dataID")
+            for a, b, size in zip(S.ACCESSORIES_IMAGE_COLS, S.PART_IMAGE_COLS, ("full", "min")):
+                p = pics.get((r, hdr.get(a)))
+                if p is not None:
+                    self.book.set_image(ws, nr, b, p._data(), size, replace=True)
+            self.book.touch(ws, nr)
+            changes.append(("row", tab, nr, None, None))
+            entries += [{"action": "delete_row", "sheet": "Accessories", "rowId": rid, "note": f"moved to {tab}"
+                         + (f"; no column there for {lost}" if lost else "")},
+                        {"action": "add_row", "sheet": tab, "rowId": rid, "note": "moved from Accessories"}]
+            moved[tab] = moved.get(tab, 0) + 1
+        gone = {e["rowId"] for e in entries if e["action"] == "delete_row"}
+        for r, x, _ in sorted(rows, key=lambda t: -t[0]):
+            if x.get("dataID") in gone:
+                changes.append(("delrow", "Accessories", r, None, self.book.delete_row(src, r)))
+        for tab in ("Accessories", *moved):
+            self._cache.pop(tab, None)
+        self._logged(f"move {len(gone)} rows out of Accessories", changes, entries)
+        return {"moved": dict(moved), "left": left}
+
+    # ---- open points: originals and variants, the game's columns -----------------
+    def _points(self, sheet):
+        if json_name(sheet) not in FAMILY.SHEETS:
+            return {}
+        img, full = sheet_info(sheet)[1], image_rows(self.book, sheet)[0]
+        live = [(r, x) for r, x in self.book.rows(self.book.wb[sheet]) if not is_deleted(x)]
+        pictured = {id(x) for r, x in live if r in full}
+        return FAMILY.open_points(json_name(sheet), [x for _, x in live], (lambda x: id(x) in pictured) if img else None)
+
+    def points(self, sheet):
+        """What to look at on a tab, most important first: [{"code", "title", "error", "rows", "fixes"}]"""
+        found = self._points(sheet)
+        out = FAMILY.summary(found)
+        for e in out:
+            e["fixes"] = len(self._game_extras(sheet)) if e["code"] == "gameExtras" else \
+                sum(1 for ps in found.values() for p in ps if p["code"] == e["code"] and p["fix"])
+        return out
+
+    def _game_extras(self, sheet):
+        """What the game does by itself for rows without attunements or a medal, as proposals."""
+        ws = self.book.wb[sheet]
+        idc, hdr = sheet_info(sheet)[0], self.book.headers(ws)
+        rows = [(r, x) for r, x in self.book.rows(ws) if not is_deleted(x)]
+        picks = FAMILY.suggestions(json_name(sheet), [x for _, x in rows])
+        return [{"row": r, "id": x.get(idc), "name": x.get("name"), "field": f, "value": v, "source": why}
+                for r, x in rows for f, v, why in picks.get(FAMILY._s(x.get(idc)), []) if f in hdr and blank(x.get(f))]
+
+    def point_fixes(self, sheet, code):
+        """The suggested fixes for one kind of point, in the shape of proposals() with the old value."""
+        if code == "gameExtras":
+            return self._game_extras(sheet)
+        ws = self.book.wb[sheet]
+        idc, hdr = sheet_info(sheet)[0], self.book.headers(ws)
+        rows = {FAMILY._s(x.get(idc)): (r, x) for r, x in reversed(self.book.rows(ws))}
+        return [{"row": rows[i][0], "id": rows[i][1].get(idc), "name": rows[i][1].get("name"), "field": f, "value": v, "old": rows[i][1].get(f),
+                 "replace": True, "source": p["message"]}
+                for i, ps in self._points(sheet).items() for p in ps if p["code"] == code and p["fix"]
+                for f, v in p["fix"].items() if f in hdr]
+
     # ---- ids: serial check and renumber -----------------------------------------
+    def _renumberable(self, sheet):
+        """Accessories share their ids with the launchers, grips and stadiums, so with rows there they stay put."""
+        if sheet == "Accessories" and any(self.book.rows(self.book.wb[t]) for t in GEAR.TABS
+                                          if t in self.book.wb.sheetnames):
+            return False
+        return renumberable(sheet)
+
     def _renumber_plan(self, sheet):
         """-> (rows [(row, old id)] in new order, {old: new} for references, non-numeric ids)"""
         idc = sheet_info(sheet)[0]
@@ -1177,7 +1304,7 @@ class Engine:
             data_dir = d if os.path.isdir(d) else None
         out = []
         for name in data_sheets(self.book):
-            if not renumberable(name):
+            if not self._renumberable(name):
                 continue
             idc = sheet_info(name)[0]
             ids = [x.get(idc) for _, x in self.book.rows(self.book.wb[name])]
@@ -1209,7 +1336,7 @@ class Engine:
         """Shifts a tab's ids to 1..N, keeping their order, and updates everything that points at them: parent ids
         in the tab, ProductContents and TCG card links (in this workbook now; in the other workbooks next to it when
         this one is saved). One undo step; every changed id is in the change log."""
-        if not renumberable(sheet):
+        if not self._renumberable(sheet):
             raise ValueError(f"{sheet} ids aren't plain numbers")
         order, mapping, bad = self._renumber_plan(sheet)
         if bad:
@@ -1469,6 +1596,10 @@ class Engine:
                            # rows without everything the Bey Arena wants (None: the arena doesn't use this tab)
                            "arenaMissing": (sum(1 for x in rows if arena_missing(name, x))
                                             if ARENA.fields(json_name(name)) else None),
+                           # open points that need a fix (not the nice-to-have ones)
+                           "points": sum(1 for ps in self._points(name).values()
+                                         if any(FAMILY.POINTS[p["code"]][1] for p in ps)),
+                           "movable": len(self.movable_gear()) if name == "Accessories" else 0,
                            # a part tab belongs to one generation; Products/Accessories/TCG hold several
                            "generation": part[0] if part else None,
                            "generations": [part[0]] if part else gens,
@@ -1595,12 +1726,18 @@ class Engine:
                                            else self.book.has_image(self.book.wb[sheet], r, img))}
 
     def rows(self, sheet, field=None, query="", sort="sheet", include_optional=False, offset=0, limit=None,
-             generation=None):
+             generation=None, point=None):
+        """point: only the rows with this open point (part_family.POINTS)."""
         c = self._index(sheet, include_optional)
+        if point:
+            wanted = {i for i, ps in self._points(sheet).items() if any(p["code"] == point for p in ps)}
+            idc = sheet_info(sheet)[0]
         q = (query or "").strip().lower()
         out = []
         for r in c["rows"]:
             if field and field not in c["missing"][r]:
+                continue
+            if point and FAMILY._s(c["rows"][r].get(idc)) not in wanted:
                 continue
             if generation and str(c["rows"][r].get("hobbyGeneration") or "") != generation \
                     and not S.parse_part_sheet(sheet):
@@ -1616,7 +1753,17 @@ class Engine:
         total = len(out)
         return {"total": total, "rows": out[offset:offset + limit] if limit else out[offset:]}
 
+    def _home(self, sheet, row_id):
+        """The tab a row is on now: something sent for an accessory may since have moved to Launchers, Grips or
+        Stadiums."""
+        if sheet == "Accessories" and find_row(self.book, sheet, row_id) is None:
+            for t in GEAR.TABS:
+                if t in self.book.wb.sheetnames and find_row(self.book, t, row_id) is not None:
+                    return t
+        return sheet
+
     def row(self, sheet, row_id, with_image=True):
+        sheet = self._home(sheet, row_id)
         r = find_row(self.book, sheet, row_id)
         if r is None:
             raise ValueError(f"No row {row_id} in {sheet}")
@@ -1632,6 +1779,11 @@ class Engine:
                 "arenaMissing": arena_missing(sheet, x),
                 "arenaPick": ARENA.arena_pick(json_name(sheet), x.get("name")),
                 "linkNames": self._link_names(sheet, x),
+                "points": [dict(p, error=FAMILY.POINTS[p["code"]][1])
+                           for p in self._points(sheet).get(FAMILY._s(x.get(idc)), [])],
+                "gamePicks": {f: v for f, v, _ in FAMILY.suggestions(json_name(sheet), [
+                    y for _, y in self.book.rows(self.book.wb[sheet]) if not is_deleted(y)]).get(
+                        FAMILY._s(x.get(idc)), [])},
                 "image": base64.b64encode(data).decode() if data else None,
                 # more pictures of this row (Bladers' full-body picture): [{field, image}]
                 "extraImages": [{"field": full, "image": (lambda b: base64.b64encode(b).decode() if b else None)(
@@ -1651,11 +1803,11 @@ class Engine:
     def field_info(self, sheet):
         """How each column of a tab is edited: {column: {"kind", "choices", "hint", "group", ...}}."""
         js, lists, out = json_name(sheet), S.lists(), {}
-        arena = ARENA.fields(js)
+        typed, group = S.typed_fields(js), "arena" if ARENA.fields(js) else "details"
         required = set(S.app_required(js or ""))
         for c in self.book.headers(self.book.wb[sheet]):
-            if c in arena:
-                info = dict(arena[c], group="arena")
+            if c in typed and typed[c]["kind"] not in ("id", "text"):
+                info = dict(typed[c], group=group)
             elif c in S.FLAG_COLUMNS or S.DROPDOWNS.get(c) == "yesNo":
                 info = {"kind": "flag", "group": "flags"}
             elif c in S.SIX_STATS:
@@ -1666,6 +1818,8 @@ class Engine:
                 info = {"kind": "long", "group": "details"}
             else:
                 info = {"kind": "text", "group": "links" if c in PARENT_LINKS else "details"}
+            if c in typed:
+                info.setdefault("hint", typed[c]["hint"])
             out[c] = dict(info, required=c in required)
         return {"sheet": sheet, "json": js, "fields": out}
 
@@ -1690,6 +1844,7 @@ class Engine:
 
     @_journaled
     def set_values(self, sheet, row_id, values):
+        sheet = self._home(sheet, row_id)
         r = find_row(self.book, sheet, row_id)
         if r is None:
             raise ValueError(f"No row {row_id} in {sheet}")
@@ -1699,7 +1854,7 @@ class Engine:
         for f, v in values.items():
             if f not in hdr:
                 continue
-            new = arena_value(sheet, f, cell_value(f, v))
+            new = stored_value(sheet, f, v)
             cell = ws.cell(r, hdr[f])
             if str(cell.value if cell.value is not None else "") != str(new if new is not None else ""):
                 changes.append(("cell", sheet, r, hdr[f], cell.value))
@@ -1720,7 +1875,7 @@ class Engine:
         -> {"changed": cells, "rows": rows}. Nothing is written when a value isn't allowed."""
         ws = self.book.wb[sheet]
         hdr = self.book.headers(ws)
-        new = {f: arena_value(sheet, f, cell_value(f, v)) for f, v in values.items()
+        new = {f: stored_value(sheet, f, v) for f, v in values.items()
                if f in hdr and f != sheet_info(sheet)[0]}
         changes, entries, rows = [], [], set()
         for rid in ids:
@@ -1761,11 +1916,13 @@ class Engine:
             f = it["field"]
             r = find_row(self.book, sheet, it["id"]) if not blank(it.get("id")) else None
             r = r or int(it["row"])
-            if f in hdr and blank(ws.cell(r, hdr[f]).value):
-                changes.append(("cell", sheet, r, hdr[f], None))
+            old = ws.cell(r, hdr[f]).value if f in hdr else None
+            # a fix may replace what it was made for; anything else only goes into an empty cell
+            if f in hdr and (str(old or "") == str(it.get("old") or "") if it.get("replace") else blank(old)):
+                changes.append(("cell", sheet, r, hdr[f], old))
                 ws.cell(r, hdr[f]).value = it["value"]
                 rows.add(r)
-                entries.append({"action": "auto-fill", "sheet": sheet,
+                entries.append({"action": "set" if it.get("replace") else "auto-fill", "sheet": sheet, "oldValue": old,
                                 "rowId": it.get("id", ws.cell(r, hdr[idc]).value), "field": f,
                                 "newValue": it["value"], "note": it.get("source")})
         for r in rows:
@@ -1778,6 +1935,7 @@ class Engine:
 
     @_journaled
     def set_image(self, sheet, row_id, data, field=None):
+        sheet = self._home(sheet, row_id)
         idc = sheet_info(sheet)[0]
         img, mini = image_pair(sheet, field)
         r = find_row(self.book, sheet, row_id)
@@ -1909,7 +2067,10 @@ def serve(stdin=None, stdout=None):
         "arena": lambda a: eng.arena_info(),
         "rows": lambda a: eng.rows(a["sheet"], a.get("field"), a.get("query", ""), a.get("sort", "sheet"),
                                    _scope(a), a.get("offset", 0), a.get("limit"),
-                                   a.get("generation")),
+                                   a.get("generation"), a.get("point")),
+        "points": lambda a: eng.points(a["sheet"]),
+        "pointFixes": lambda a: eng.point_fixes(a["sheet"], a["code"]),
+        "moveGear": lambda a: eng.move_gear(),
         "row": lambda a: eng.row(a["sheet"], a["id"]),
         "set": lambda a: eng.set_values(a["sheet"], a["id"], a["values"]),
         "setMany": lambda a: eng.set_many(a["sheet"], a["ids"], a["values"], a.get("onlyEmpty", False)),
@@ -1977,7 +2138,7 @@ def run_cli(argv):
     ap = argparse.ArgumentParser(description="Find and fill missing data in the workbooks")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("report", "fill", "set", "image", "wiki", "add-column", "add-row", "log", "inspect", "restore",
-                 "delete-row", "deleted", "undelete", "purge-deleted", "ids", "renumber"):
+                 "delete-row", "deleted", "undelete", "purge-deleted", "ids", "renumber", "points", "move-gear"):
         p = sub.add_parser(name)
         p.add_argument("--workbook", required=True)
         p.add_argument("--sheet", required=name in ("set", "image", "add-row", "delete-row", "renumber"),
@@ -1997,6 +2158,10 @@ def run_cli(argv):
             p.add_argument("--set", nargs="*", default=[], metavar="FIELD=VALUE")
         if name == "log":
             p.add_argument("--limit", type=int, default=50)
+        if name == "points":
+            p.add_argument("--fix", metavar="CODE", choices=list(FAMILY.POINTS), help="apply the suggested fixes of one "
+                           f"kind of point ({', '.join(FAMILY.POINTS)})")
+            p.add_argument("--dry-run", action="store_true", help="with --fix: only show them")
         if name == "delete-row":
             p.add_argument("--id", nargs="+", required=True, help="one or more row ids")
         if name in ("undelete", "purge-deleted"):
@@ -2107,6 +2272,27 @@ def run_cli(argv):
         eng.save()
         print(f"Written to {out} - check it, then replace your workbook with it. {a.workbook} is unchanged.")
         return
+    if a.cmd == "points":
+        eng = Engine(source="cli")
+        eng.journaling = bool(a.fix) and not a.dry_run
+        eng.open(a.workbook)
+        changed = 0
+        for sh in [a.sheet] if a.sheet else data_sheets(eng.book):
+            if a.fix:
+                fixes = eng.point_fixes(sh, a.fix)
+                for f in fixes:
+                    print(f"  {sh} #{f['id']}: {f['field']} {f.get('old')!r} -> {f['value']!r}   ({f['source']})")
+                changed += eng.apply(sh, fixes)["filled"] if fixes and not a.dry_run else 0
+                continue
+            for e in eng.points(sh):
+                rows = eng.rows(sh, point=e["code"])["rows"]
+                print(f"  {sh:<18} {'!' if e['error'] else ' '} {e['title']} ({e['code']}): {e['rows']} rows, "
+                      f"{e['fixes']} with a suggested fix  ids: {', '.join(str(r['id']) for r in rows[:12])}"
+                      + (" ..." if len(rows) > 12 else ""))
+        if changed:
+            eng.save()
+            print(f"{changed} cells changed, {a.workbook} saved (.bak kept)")
+        return
     if a.cmd in ("deleted", "ids"):  # read-only
         eng = Engine(source="cli")
         eng.journaling = False
@@ -2129,7 +2315,7 @@ def run_cli(argv):
             print("ids run 1..N in every tab" if not issues else
                   "Shift them with: renumber --sheet TAB (updates parent ids, ProductContents, TCG links)")
         return
-    if a.cmd in ("add-column", "add-row", "log", "delete-row", "undelete", "purge-deleted", "renumber"):
+    if a.cmd in ("add-column", "add-row", "log", "delete-row", "undelete", "purge-deleted", "renumber", "move-gear"):
         eng = Engine(source="cli")
         eng.open(a.workbook)
         try:
@@ -2142,6 +2328,13 @@ def run_cli(argv):
                 for x in eng.restore_deleted(a.key):
                     print(f"{x['sheet']}: restored #{x['id']}" + ("" if x["id"] == x["oldId"] else
                                                                     f" (#{x['oldId']} was taken)"))
+            elif a.cmd == "move-gear":
+                res = eng.move_gear()
+                print(", ".join(f"{n} to {t}" for t, n in res["moved"].items()) or "Nothing to move")
+                for line in res["left"]:
+                    print(f"  ! {line}")
+                if not res["moved"]:
+                    return
             elif a.cmd == "purge-deleted":
                 print(f"{eng.purge_deleted(a.key)['purged']} removed from recently deleted for good")
             elif a.cmd == "renumber":

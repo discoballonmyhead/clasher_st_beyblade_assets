@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../domain/entities/field_info.dart';
+import '../../../domain/entities/open_point.dart';
 import '../../../domain/entities/row.dart';
 import '../../../domain/entities/sheet_analysis.dart';
 
@@ -19,7 +20,17 @@ class SheetState extends Equatable {
     this.focusedId,
     this.error,
     this.generation,
+    this.points = const [],
+    this.point,
   });
+
+  /// What to look at on the tab.
+  final List<OpenPoint> points;
+
+  /// Only rows with this kind of open point (its code).
+  final String? point;
+
+  OpenPoint? get openPoint => points.where((p) => p.code == point).firstOrNull;
 
   final String? sheet;
   final SheetAnalysis? analysis;
@@ -59,6 +70,8 @@ class SheetState extends Equatable {
     String? Function()? focusedId,
     String? error,
     String? Function()? generation,
+    List<OpenPoint>? points,
+    String? Function()? point,
   }) =>
       SheetState(
         sheet: sheet ?? this.sheet,
@@ -74,9 +87,11 @@ class SheetState extends Equatable {
         focusedId: focusedId != null ? focusedId() : this.focusedId,
         error: error,
         generation: generation != null ? generation() : this.generation,
+        points: points ?? this.points,
+        point: point != null ? point() : this.point,
       );
 
   @override
   List<Object?> get props =>
-      [sheet, analysis, rows, total, field, query, sort, scope, loading, selected, focusedId, error, generation];
+      [sheet, analysis, rows, total, field, query, sort, scope, loading, selected, focusedId, error, generation, points, point];
 }

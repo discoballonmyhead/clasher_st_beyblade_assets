@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 
+import 'open_point.dart';
+
 enum RowSort { sheet, updated, missing }
 
 /// A row as listed in the table.
@@ -59,7 +61,15 @@ class RowDetail extends Equatable {
     this.arenaMissing = const [],
     this.arenaPick,
     this.linkNames = const {},
+    this.points = const [],
+    this.gamePicks = const {},
   });
+
+  /// What to look at on this row.
+  final List<RowPoint> points;
+
+  /// What the game uses for a column while it is empty (arenaMedal, arenaAttunements).
+  final Map<String, String> gamePicks;
 
   /// Columns the Bey Arena needs that are empty.
   final List<String> arenaMissing;
@@ -95,6 +105,6 @@ class RowDetail extends Equatable {
   }
 
   @override
-  List<Object?> get props => [row, id, parentId, updatedAt, fields, values, missing, image?.length, customFields, arenaMissing, arenaPick, linkNames,
+  List<Object?> get props => [row, id, parentId, updatedAt, fields, values, missing, image?.length, customFields, arenaMissing, arenaPick, linkNames, points, gamePicks,
         [for (final e in extraImages.entries) '${e.key}:${e.value?.length}']];
 }

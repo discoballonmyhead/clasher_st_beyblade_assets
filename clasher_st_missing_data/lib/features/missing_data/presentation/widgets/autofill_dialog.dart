@@ -3,24 +3,39 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/widgets/layout.dart';
+import '../../domain/entities/fill_proposal.dart';
+import '../../domain/entities/open_point.dart';
 import '../cubits/autofill/autofill_cubit.dart';
 import '../cubits/autofill/autofill_state.dart';
 
 /// Shows every value the engine can fill, lets the user untick some, applies the rest.
-/// [arena]: the Bey Arena uses this tab, so its usual values can be offered too.
-Future<int?> showAutofillDialog(BuildContext context, String sheet, {bool arena = false}) => showDialog<int>(
+/// [point]: the suggestions for one kind of open point instead. [arena]: the Bey Arena uses this tab, so its usual values can be offered too.
+Future<int?> showAutofillDialog(BuildContext context, String sheet, {bool arena = false, OpenPoint? point}) => showDialog<int>(
   context: context,
   builder: (_) => BlocProvider(
-    create: (_) => sl<AutofillCubit>()..load(sheet),
-    child: _AutofillDialog(sheet: sheet, arena: arena),
+    create: (_) => sl<AutofillCubit>()..load(sheet, point: point?.code),
+    child: _AutofillDialog(sheet: sheet, arena: arena, point: point),
   ),
 );
 
 class _AutofillDialog extends StatelessWidget {
-  const _AutofillDialog({required this.sheet, required this.arena});
+  const _AutofillDialog({required this.sheet, required this.arena, this.point});
 
   final String sheet;
   final bool arena;
+  final OpenPoint? point;
+
+  static String _about(OpenPoint p) => p.code == 'gameExtras'
+      ? 'What the game uses by itself for these parts. Filling it in keeps it the same when parts are added later. '
+            'Only empty cells are filled; undo with Ctrl+Z.'
+      : 'A suggestion for each row: untick what is wrong. Undo with Ctrl+Z.';
+
+  /// '#90 DranSword  parentPartId: 76 -> 70' for a fix, '#90  type = attack' for an empty cell.
+  static String _line(FillProposal p) {
+    final value = p.value == null || '${p.value}'.isEmpty ? '(empty)' : '${p.value}';
+    final had = p.old != null && '${p.old}'.isNotEmpty;
+    return '#${p.id}${p.name.isEmpty ? '' : ' ${p.name}'}  ${p.field}${had ? ': ${p.old} -> ' : ' = '}$value';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +45,7 @@ class _AutofillDialog extends StatelessWidget {
         final cubit = context.read<AutofillCubit>();
         final visible = s.visible.toList();
         return AlertDialog(
-          title: Text('Auto-fill $sheet'),
+          title: Text(point?.title ?? 'Auto-fill $sheet'),
           content: DialogBody(
             width: 860,
             height: 520,
@@ -41,7 +56,9 @@ class _AutofillDialog extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'From a variant\'s parent row, from rows with the same name that all agree, '
+                        point != null
+                            ? _about(point!)
+                            : 'From a variant\'s parent row, from rows with the same name that all agree, '
                         'or derived from the row itself. Only empty cells are filled; undo with Ctrl+Z.',
                         style: TextStyle(color: cs.onSurfaceVariant),
                       ),
@@ -62,8 +79,9 @@ class _AutofillDialog extends StatelessWidget {
                                 onSelected: (v) => cubit.load(sheet, arena: v),
                               ),
                             ),
-                          for (final k in s.sourceKinds)
-                            FilterChip(
+                          if (point == null)
+                            for (final k in s.sourceKinds)
+                              FilterChip(
                               label: Text(k),
                               selected: !s.hiddenSources.contains(k),
                               onSelected: (_) => cubit.toggleSource(k),
@@ -88,13 +106,13 @@ class _AutofillDialog extends StatelessWidget {
                                     value: s.selected.contains(idx),
                                     onChanged: (_) => cubit.toggle(idx),
                                     title: Text(
-                                      '#${p.id}  ${p.field} = ${p.value}',
-                                      maxLines: 1,
+                                      _line(p),
+                                      maxLines: point == null ? 1 : 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     subtitle: Text(
                                       p.source,
-                                      maxLines: 1,
+                                      maxLines: point == null ? 1 : 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                                     ),

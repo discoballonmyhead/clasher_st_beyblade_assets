@@ -8,6 +8,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/settings/app_settings.dart';
 import '../../../../core/widgets/layout.dart';
 import '../../domain/entities/field_info.dart';
+import '../../domain/entities/open_point.dart';
 import '../../domain/entities/row.dart';
 import '../../domain/entities/structure.dart';
 import '../cubits/field_catalog/field_catalog_cubit.dart';
@@ -48,6 +49,11 @@ const _optional = {
   'metalBladeDataID',
   'mainBladeDataID',
   'assistBladeDataID',
+  'arenaMedal',
+  'arenaAttunements',
+  'arenaStadiumId',
+  'itemCost',
+  'credits',
 };
 
 /// Columns that hold a 3D model file (.glb path or https link).
@@ -236,8 +242,14 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
   }) {
     final infos = catalog.of(s.sheet);
     final gaps = {...d.missing, ...d.arenaMissing};
+    // the parent as it is now, typed or saved: picking one swaps the original's columns for the variant's
+    final variant = s.valueOf('parentPartId').trim().isNotEmpty;
     bool shown(String f) {
       final info = infos[f];
+      // a column that isn't for this kind of row only shows to be emptied
+      if (info != null && !info.suits(variant: variant) && d.display(f).isEmpty && s.valueOf(f).trim().isEmpty) {
+        return false;
+      }
       if (_onlyGaps && !gaps.contains(f) && !s.drafts.containsKey(f)) return false;
       return _find.isEmpty || '$f ${info?.label ?? ''} ${info?.hint ?? ''}'.toLowerCase().contains(_find);
     }
@@ -265,6 +277,12 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
       }
     }
 
+    if (_find.isEmpty) {
+      for (final p in d.points) {
+        // the nice-to-have ones show as empty fields further down
+        if (p.error) out.add(_PointCard(point: p, state: s));
+      }
+    }
     if (!arenaFirst) pictures();
     for (final g in order) {
       final fields = [
@@ -337,6 +355,7 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
     final model = _modelFields.contains(f);
     final link = _rowLinks.contains(f) || info.kind == FieldKind.part;
     final linked = d.linkNames[f];
+    final variant = s.valueOf('parentPartId').trim().isNotEmpty;
     return FieldEditor(
       key: ValueKey('${s.sheet}-${d.id}-$f'),
       info: info,
@@ -351,6 +370,8 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
           ? '.glb file (relative to the workbook folder) or https link'
           : link && linked != null && !s.drafts.containsKey(f)
           ? linked
+          : !info.suits(variant: variant)
+          ? 'Only for ${variant ? 'originals' : 'variants'}: empty it'
           : null,
       pickTooltip: model ? 'Choose a .glb file' : 'Find the row',
       pickIcon: model ? Icons.view_in_ar_outlined : Icons.search,
@@ -367,6 +388,7 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
         context.read<WorkbookCubit>().state.summary?.sheets.where((x) => x.name == s.sheet).firstOrNull?.json,
       ),
       arenaPick: d.arenaPick,
+      gamePick: info.suits(variant: variant) ? d.gamePicks[f] : null,
     );
   }
 
@@ -428,6 +450,50 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Something about the row that can't be right, with the values that settle it. The button fills them in as if
+/// they were typed: Apply (or another row) keeps them, Discard doesn't.
+class _PointCard extends StatelessWidget {
+  const _PointCard({required this.point, required this.state});
+
+  final RowPoint point;
+  final RowEditorState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final cubit = context.read<RowEditorCubit>();
+    final done = point.fix.isNotEmpty && point.fix.entries.every((e) => state.valueOf(e.key).trim() == e.value.trim());
+    return Card(
+      key: ValueKey('point-${point.code}'),
+      color: cs.tertiaryContainer,
+      margin: const EdgeInsets.only(bottom: 6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(point.message, style: TextStyle(color: cs.onTertiaryContainer)),
+            if (point.fix.isNotEmpty)
+              done
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Filled in below. Apply to keep it.',
+                        style: TextStyle(fontSize: 12, color: cs.onTertiaryContainer),
+                      ),
+                    )
+                  : TextButton.icon(
+                      onPressed: () => point.fix.forEach(cubit.edit),
+                      icon: const Icon(Icons.auto_fix_high, size: 18),
+                      label: Text(point.fixLabel ?? 'Fix'),
+                    ),
+          ],
+        ),
+      ),
     );
   }
 }

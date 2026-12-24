@@ -3,14 +3,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/settings/app_settings.dart';
 import '../../../../core/widgets/layout.dart';
 import '../../../../core/widgets/split_panels.dart';
 import '../../domain/entities/field_info.dart';
+import '../../domain/entities/open_point.dart';
 import '../../domain/entities/workbook.dart';
 import '../cubits/sheet/sheet_cubit.dart';
 import '../cubits/sheet/sheet_state.dart';
 import '../cubits/workbook/workbook_cubit.dart';
 import '../cubits/workbook/workbook_state.dart';
+import 'autofill_dialog.dart';
+import 'move_gear.dart';
 
 /// Tabs of the workbook, then "missing per field" for the selected tab (click to filter rows). The line between
 /// the two can be dragged.
@@ -84,9 +89,23 @@ class _Tabs extends StatelessWidget {
               waitDuration: const Duration(milliseconds: 600),
               child: Text(s.name.replaceFirst('Parts_', ''), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-            trailing: state.scope == GapScope.arena
-                ? (s.arenaMissing == null ? null : _Badge(gaps: s.arenaMissing!, total: s.rows, forWhat: 'the Bey Arena'))
-                : _Badge(gaps: s.rowsWithMissing, total: s.rows),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.points > 0)
+                  Tooltip(
+                    message: '${s.points} rows to check',
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Icon(Icons.error_outline, size: 16, color: cs.error),
+                    ),
+                  ),
+                if (state.scope != GapScope.arena)
+                  _Badge(gaps: s.rowsWithMissing, total: s.rows)
+                else if (s.arenaMissing != null)
+                  _Badge(gaps: s.arenaMissing!, total: s.rows, forWhat: 'the Bey Arena'),
+              ],
+            ),
             onTap: () {
               context.read<SheetCubit>().selectSheet(s.name);
               onPicked?.call();
@@ -119,6 +138,8 @@ class _Fields extends StatelessWidget {
 
     return ListView(
       children: [
+        if ((info?.movable ?? 0) > 0) MoveGearCard(count: info!.movable),
+        if (state.points.isNotEmpty) _ToCheck(state: state, onPicked: onPicked),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: Column(
@@ -170,7 +191,7 @@ class _Fields extends StatelessWidget {
         ),
         if (a != null) ...[
           ListTile(
-            selected: state.field == null,
+            selected: state.field == null && state.point == null,
             title: const Text('All rows'),
             trailing: Text('${a.total}'),
             onTap: () => pick(null),
@@ -209,6 +230,109 @@ class _Fields extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// The tab's open points; the heading folds them away.
+class _ToCheck extends StatefulWidget {
+  const _ToCheck({required this.state, this.onPicked});
+
+  final SheetState state;
+  final VoidCallback? onPicked;
+
+  @override
+  State<_ToCheck> createState() => _ToCheckState();
+}
+
+class _ToCheckState extends State<_ToCheck> {
+  static const _id = 'sidebar.toCheck';
+
+  Future<void> _fix(OpenPoint p) async {
+    final n = await showAutofillDialog(context, widget.state.sheet!, point: p);
+    if (n == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$n cells changed - save to keep (Ctrl+Z undoes)')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = sl<AppSettings>();
+    final open = settings.isOpen(_id);
+    final rows = widget.state.points.where((p) => p.error).fold(0, (n, p) => n + p.rows);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => settings.setOpen(_id, !open)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+            child: Row(
+              children: [
+                Expanded(child: Text('To check', style: Theme.of(context).textTheme.titleSmall)),
+                if (!open && rows > 0) Text('$rows'),
+                Icon(open ? Icons.expand_less : Icons.expand_more, size: 20),
+              ],
+            ),
+          ),
+        ),
+        if (open)
+          for (final p in widget.state.points)
+            _PointTile(
+              point: p,
+              selected: widget.state.point == p.code,
+              onTap: () {
+                context.read<SheetCubit>().selectPoint(p.code);
+                widget.onPicked?.call();
+              },
+              onFix: () => _fix(p),
+            ),
+        const Divider(height: 9),
+      ],
+    );
+  }
+}
+
+/// One kind of open point: click to list its rows, or open its suggestions.
+class _PointTile extends StatelessWidget {
+  const _PointTile({required this.point, required this.selected, required this.onTap, required this.onFix});
+
+  final OpenPoint point;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      key: ValueKey('open-point-${point.code}'),
+      selected: selected,
+      title: Tooltip(
+        message: point.error ? point.title : '${point.title} (nice to have)',
+        waitDuration: const Duration(milliseconds: 600),
+        child: Text(
+          point.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: point.error ? null : TextStyle(color: cs.onSurfaceVariant),
+        ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (point.fixes > 0)
+            IconButton(
+              tooltip: 'See ${point.fixes} suggested ${point.fixes == 1 ? 'value' : 'values'}',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.auto_fix_high, size: 18),
+              onPressed: onFix,
+            ),
+          Text('${point.rows}'),
+        ],
+      ),
+      onTap: onTap,
     );
   }
 }
