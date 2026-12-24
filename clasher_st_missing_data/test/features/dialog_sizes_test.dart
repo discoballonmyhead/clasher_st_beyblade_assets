@@ -43,9 +43,17 @@ void main() {
         ('delete a row', (t) => rowAction(t, 'Delete row')),
         ('add an ability', (t) => _inEditor(t, find.text('Add ability'))),
         ('fix open points', (t) async {
+          await t.ensureVisible(find.byTooltip('See 1 suggested value'));
+          await t.pumpAndSettle();
           await t.tap(find.byTooltip('See 1 suggested value'));
           await t.pumpAndSettle();
         }),
+        ('find combos', (t) async {
+          await t.ensureVisible(find.text('Find combos'));
+          await t.tap(find.text('Find combos'));
+          await t.pumpAndSettle();
+        }),
+        ('pick bladers', (t) => _inEditor(t, find.byTooltip('Choose the rows'))),
         ('pick a part', (t) => _inEditor(t, find.byTooltip('Find the row'))),
       ]) {
         testWidgets(label, (t) async {

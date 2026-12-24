@@ -18,6 +18,7 @@ Humans manage three Excel workbooks → the packager turns them into `data/*.jso
 | `submissions/` | the Google Apps Script web app that stores pictures people send from the app in a Google Sheet + Drive; Clasher Studio reviews and applies them – see its README |
 | `beyblade_store.py` | shared workbook read/write helper |
 | `beyblade_gear.py` | the Launchers, Grips and Stadiums tabs: columns, allowed values, ids |
+| `stock_combos.py` | puts stock combos together: which blade, ratchet, bit ... came out of each product, from the releases the parts name |
 | `part_family.py` | originals and variants: what can't be right (wrong parent, missing label, a medal on an original ...), the suggested fixes, and `arena_parts.json` for the game |
 | `missing_data_tool.py` | finds empty fields / images per tab and fills them (auto, from the wiki, or by hand) |
 | `translation_tool.py` | translations for any Flutter app: reads its TrTokens / default English / language registry (never writes the project), keeps the sheet in step, checks placeholders, exports the constants and builds `lang_<code>.zip` packs. Used by Clasher Studio's Translations section |
@@ -134,6 +135,15 @@ All have weight, price, release date, credits and `sourceUrl` (the page a row wa
   app's `BeybladeLoadout` (`bladeDataID`, or `lockChipDataID` + `mainBladeDataID` / `overBladeDataID` +
   `metalBladeDataID` + `assistBladeDataID`, plus `ratchetDataID` and `bitDataID`). The release check stops a combo the app
   couldn't build, and warns when a combo part isn't in that product's `ProductContents`.
+  The tools fill this tab for you: every part row names its release (`code` and `edition`, such as `3on3 Deck Set
+  (HellsScythe 3-80B)`), so the parts of one bey are the rows that share a release and a combo name. In Clasher Studio
+  open the tab and press **Find combos**, or run:
+  ```bash
+  python missing_data_tool.py combos --workbook beyblade_products.xlsx --dry-run
+  ```
+  Without `--dry-run` it adds the certain ones, with `--all` also the ones to check. `beyblade_parts.xlsx` has to be in
+  the same folder. The parts are added to `ProductContents` too. Combos a product already has stay as they are, so run
+  it again whenever new products came in.
 * `credits` on every data tab: who contributed a row's data or pictures, shown on the app's detail pages. Pictures
   and values people send from the app (Settings → Help complete the catalog → `submissions/`) come with their
   username and an optional credit; Clasher Studio's Data → Submissions puts the picture or value on the row and adds

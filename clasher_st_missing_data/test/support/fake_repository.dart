@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:missing_data_app/core/error/failure.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/combo_proposal.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/field_info.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/fill_proposal.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/open_point.dart';
@@ -105,6 +106,7 @@ class FakeRepository implements MissingDataRepository {
             : rowsData.values.where((v) => _arenaFields.any((f) => v[f] == null)).length,
         points: points.where((p) => p.error).fold(0, (n, p) => n + p.rows),
         movable: movable,
+        combos: combos.isNotEmpty,
       ),
     ],
     dirty: dirty,
@@ -241,6 +243,31 @@ class FakeRepository implements MissingDataRepository {
     movable = 0;
     dirty = true;
     return Ok(GearMove(moved: {'Launchers': n}));
+  }
+
+  /// Rows of other tabs to pick from; a tab that isn't here is looked up in [rowsData].
+  Map<String, List<RowSummary>> otherRows = const {};
+  List<ComboProposal> combos = const [];
+  final addedCombos = <ComboProposal>[];
+  bool? combosWithContents;
+
+  @override
+  Future<Result<RowsPage>> lookup(String sheet, {String query = ''}) async {
+    final list = otherRows[sheet];
+    if (list == null) return rows(sheet, query: query);
+    final hits = [for (final r in list) if ('${r.id} ${r.name}'.toLowerCase().contains(query.toLowerCase())) r];
+    return Ok(RowsPage(total: hits.length, rows: hits));
+  }
+
+  @override
+  Future<Result<List<ComboProposal>>> comboProposals() async => Ok(combos);
+
+  @override
+  Future<Result<int>> addCombos(List<ComboProposal> items, {bool contents = true}) async {
+    addedCombos.addAll(items);
+    combosWithContents = contents;
+    dirty = true;
+    return Ok(items.length);
   }
 
   /// How the editor edits columns; empty = an engine that doesn't say (plain text fields).

@@ -353,4 +353,36 @@ void main() {
     expect((await repo.undo()).valueOrNull, contains('move'));
     expect(before.sheets.map((s) => s.name), containsAll(['Launchers', 'Grips', 'Stadiums']));
   }, skip: hasTools ? false : 'tools folder not found');
+
+  test('stock combos from both workbooks, and rows of the other one to pick', () async {
+    final dir = await Directory.systemTemp.createTemp('mdt_combos');
+    final parts = '${dir.path}/beyblade_parts.xlsx', products = '${dir.path}/beyblade_products.xlsx';
+    await File('$toolsDir/samples/beyblade_parts.xlsx').copy(parts);
+    await File('$toolsDir/samples/beyblade_products.xlsx').copy(products);
+    await repo.open(parts);
+    expect((await repo.fieldInfo('Parts_X_Blades')).valueOrNull!['bladerIDs']!.several, isTrue);
+    const from = {'code': 'BX-01', 'edition': 'DranSword 3-60F'};
+    final ratchet = (await repo.addRow('Parts_X_Ratchets', values: {'name': '3-60', ...from})).valueOrNull!;
+    final bit = (await repo.addRow('Parts_X_Bits', values: {'name': 'Flat', 'baseName': 'F', ...from})).valueOrNull!;
+    await repo.save();
+
+    final summary = (await repo.open(products)).valueOrNull!;
+    expect(summary.sheets.firstWhere((s) => s.name == 'StockCombos').combos, isTrue);
+    await repo.deleteRows('StockCombos', ['SC1']);
+    final combo = (await repo.comboProposals()).valueOrNull!.firstWhere((c) => c.productId == 'P1');
+    expect(combo.name, 'DranSword 3-60F');
+    expect(combo.complete, isTrue);
+    expect(combo.sure, isFalse); // the only DranSword row is of another release
+    expect((await repo.addCombos([combo])).valueOrNull, 1);
+
+    final rows = (await repo.rows('StockCombos')).valueOrNull!.rows;
+    final row = (await repo.row('StockCombos', rows.firstWhere((r) => r.name == combo.name).id)).valueOrNull!;
+    expect('${row.values['ratchetDataID']}', ratchet);
+    expect('${row.values['bitDataID']}', bit);
+    expect(row.linkNames['bladeDataID'], 'DranSword');
+    final info = (await repo.fieldInfo('StockCombos')).valueOrNull!['bladeDataID']!;
+    expect((info.kind, info.sheet), (FieldKind.ref, 'Parts_X_Blades'));
+    expect((await repo.lookup(info.sheet!, query: 'sword')).valueOrNull!.rows.single.name, 'DranSword');
+    expect((await repo.undo()).valueOrNull, contains('combos'));
+  }, skip: hasTools ? false : 'tools folder not found');
 }

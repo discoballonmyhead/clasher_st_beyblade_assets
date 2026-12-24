@@ -15,6 +15,7 @@ import '../cubits/sheet/sheet_state.dart';
 import '../cubits/workbook/workbook_cubit.dart';
 import '../cubits/workbook/workbook_state.dart';
 import 'autofill_dialog.dart';
+import 'combos_dialog.dart';
 import 'move_gear.dart';
 
 /// Tabs of the workbook, then "missing per field" for the selected tab (click to filter rows). The line between
@@ -139,6 +140,7 @@ class _Fields extends StatelessWidget {
     return ListView(
       children: [
         if ((info?.movable ?? 0) > 0) MoveGearCard(count: info!.movable),
+        if (info?.combos ?? false) const FindCombosCard(),
         if (state.points.isNotEmpty) _ToCheck(state: state, onPicked: onPicked),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),

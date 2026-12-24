@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/entities/combo_proposal.dart';
 import '../../domain/entities/field_info.dart';
 import '../../domain/entities/fill_proposal.dart';
 import '../../domain/entities/open_point.dart';
@@ -40,6 +41,7 @@ WorkbookSummary workbookFromJson(Json j) => WorkbookSummary(
         arenaMissing: s['arenaMissing'] == null ? null : _i(s['arenaMissing']),
         points: _i(s['points']),
         movable: _i(s['movable']),
+        combos: s['combos'] == true,
       ),
   ],
   dirty: j['dirty'] == true,
@@ -147,6 +149,17 @@ GearMove gearMoveFromJson(Json j) => GearMove(
   left: (j['left'] as List? ?? const []).length,
 );
 
+ComboProposal comboFromJson(Json j) => ComboProposal(
+  product: _s(j['product']),
+  productId: _s(j['productID']),
+  name: _s(j['name']),
+  parts: [for (final p in (j['partNames'] as Map? ?? const {}).values) '$p'],
+  sure: j['sure'] == true,
+  why: _strings(j['why']),
+  missing: _strings(j['missing']),
+  raw: j,
+);
+
 double? _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
 
 Map<String, FieldInfo> fieldInfoFromJson(Json j) => {
@@ -165,6 +178,8 @@ Map<String, FieldInfo> fieldInfoFromJson(Json j) => {
         choices: _strings(e.value['choices']),
         choiceLabels: {for (final c in (e.value['choiceLabels'] as Map? ?? const {}).entries) '${c.key}': '${c.value}'},
         only: _opt(e.value['on']),
+        sheet: _opt(e.value['sheet']),
+        several: e.value['several'] == true,
         required: e.value['required'] == true,
         essential: e.value['essential'] == true,
       ),
