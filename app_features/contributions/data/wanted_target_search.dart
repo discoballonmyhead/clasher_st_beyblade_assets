@@ -11,12 +11,16 @@ class WantedTargetSearch implements ContributionTargetSearch {
   final ContributionTargetSearch _all;
 
   /// Sheets that aren't parts (everything else in the list is a part sheet: blades, ratchets, burstLayers ...).
-  static const _notParts = {'bladers', 'products', 'accessories', 'tcgCards', 'tcgSets', 'productContents',
+  static const _notParts = {'bladers', 'products', ..._accessories, 'tcgCards', 'tcgSets', 'productContents',
       'stockCombos'};
+
+  /// Launchers, grips and stadiums have their own sheets; here they're accessories like the rest.
+  static const _accessories = {'accessories', 'launchers', 'grips', 'stadiums'};
 
   static bool inGroup(String group, String sheet) => switch (group) {
         'parts' => !_notParts.contains(sheet),
-        'bladers' || 'products' || 'accessories' => sheet == group,
+        'accessories' => _accessories.contains(sheet),
+        'bladers' || 'products' => sheet == group,
         _ => false,
       };
 

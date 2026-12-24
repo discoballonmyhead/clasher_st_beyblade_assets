@@ -70,6 +70,13 @@ everything else) to a JSON file you can keep or import on another computer.
 * **Tabs**: shows the number of rows with gaps in each tab.
 * **Missing per field**: shows how many rows miss each field. Click a field to list only those rows. **optional**
   also shows the optional columns, and **Bey Arena** only what the arena needs (sizes, ratings, tip shapes, abilities).
+* **To check** (X part tabs, launchers, grips, stadiums): what can't be right between originals and their variants: a
+  variant that points at another variant, two originals with the same name, a missing label, a medal on an original.
+  Click one to list its rows; the wand shows a suggestion per row, to tick and apply in one go. The open row shows its
+  own with a button that fills the fix in. Grey ones are only nice to have; for attunements and medals the wand fills in
+  what the game uses by itself.
+* **Launchers, grips and stadiums** on the `Accessories` tab: **Move** puts them on their own tabs, with their own
+  columns. One undo step.
 * **Panels**: drag the line between two panels to make one wider (the tabs, rows, editor, log, and the lists in
   Translations, Publish and Scrapers). Sizes are remembered; double-click a line for the usual size. Ctrl+B and Ctrl+E
   hide the side panels. A narrow window shows one panel at a time, and buttons that don't fit move into a menu.
@@ -78,7 +85,8 @@ everything else) to a JSON file you can keep or import on another computer.
   delete them, or to **Set a value** in one column on all of them (one undo step; filled cells are kept unless you say so).
 * **Editor**: fields sit in sections that fold; a wide editor shows two or three columns. **Find a field** and *only what
   is missing* shorten the list. Ratings have a slider, yes/no fields buttons, fields with fixed values a list, ids of
-  other rows a search. **Abilities** are picked from a list with their numbers, set to none on purpose, or left empty
+  other rows a search, dates a calendar, several values out of a list chips or pick lists. Attunements show on originals
+  and the medal on variants, each with what the game uses while it is empty. **Abilities** are picked from a list with their numbers, set to none on purpose, or left empty
   (the editor says what the arena picks then). What you typed is applied when you open another row; Alt+Up / Alt+Down
   go to the previous / next one. Blank fields are highlighted. Press Enter in a field to apply. **Next gap** (Ctrl+Enter) jumps to the
   next row that still misses something. The image can come from a file, a URL or the parent row; it's trimmed, fitted in 600 px with a

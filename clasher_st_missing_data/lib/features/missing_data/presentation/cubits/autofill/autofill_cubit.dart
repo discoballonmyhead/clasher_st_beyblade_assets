@@ -9,21 +9,24 @@ import 'autofill_state.dart';
 class AutofillCubit extends Cubit<AutofillState> {
   AutofillCubit({
     required GetFillProposals proposals,
+    required GetPointFixes pointFixes,
     required ApplyFillProposals apply,
     required DataChangeNotifier changes,
   })  : _proposals = proposals,
+        _pointFixes = pointFixes,
         _apply = apply,
         _changes = changes,
         super(const AutofillState());
 
   final GetFillProposals _proposals;
+  final GetPointFixes _pointFixes;
   final ApplyFillProposals _apply;
   final DataChangeNotifier _changes;
 
-  /// [arena]: also the Bey Arena's usual values.
-  Future<void> load(String sheet, {bool arena = false}) async {
+  /// [arena]: also the Bey Arena's usual values. [point]: the fixes for one kind of open point instead.
+  Future<void> load(String sheet, {bool arena = false, String? point}) async {
     emit(AutofillState(loading: true, arena: arena));
-    final res = await _proposals(sheet, arena: arena);
+    final res = point == null ? await _proposals(sheet, arena: arena) : await _pointFixes(sheet, point);
     if (isClosed) return;
     res.fold(
       (f) => emit(AutofillState(error: f.message, arena: arena)),

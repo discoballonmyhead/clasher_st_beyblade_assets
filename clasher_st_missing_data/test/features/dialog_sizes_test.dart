@@ -42,6 +42,10 @@ void main() {
       for (final (label, open) in <(String, Future<void> Function(WidgetTester))>[
         ('delete a row', (t) => rowAction(t, 'Delete row')),
         ('add an ability', (t) => _inEditor(t, find.text('Add ability'))),
+        ('fix open points', (t) async {
+          await t.tap(find.byTooltip('See 1 suggested value'));
+          await t.pumpAndSettle();
+        }),
         ('pick a part', (t) => _inEditor(t, find.byTooltip('Find the row'))),
       ]) {
         testWidgets(label, (t) async {

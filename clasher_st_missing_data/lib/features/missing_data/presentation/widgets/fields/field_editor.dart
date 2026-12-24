@@ -4,6 +4,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/entities/ability_text.dart';
 import '../../../domain/entities/field_info.dart';
 import 'abilities_editor.dart';
+import 'choices_editor.dart';
 import 'synced_field.dart';
 
 /// Edits one column in the way that suits it: a dropdown, yes / no, a slider, a number with its unit, a part to
@@ -26,6 +27,7 @@ class FieldEditor extends StatelessWidget {
     this.abilities = const [],
     this.partKind,
     this.arenaPick,
+    this.gamePick,
   });
 
   final FieldInfo info;
@@ -56,19 +58,44 @@ class FieldEditor extends StatelessWidget {
   final String? partKind;
   final String? arenaPick;
 
+  /// What the game uses while this is empty.
+  final String? gamePick;
+
   /// What is wrong with the number typed, or null.
   static String? problem(FieldInfo info, String text) {
     if (text.trim().isEmpty) return null;
+    if (info.kind == FieldKind.date) return readDate(text) == null ? 'A date like 2024-07-13' : null;
+    if (info.kind == FieldKind.link) {
+      final u = Uri.tryParse(text.trim());
+      return u != null && u.isScheme('https') | u.isScheme('http') && u.host.isNotEmpty ? null : 'A link (https://...)';
+    }
+    if (info.kind == FieldKind.choices) return choicesProblem(info, text);
     if (info.kind != FieldKind.number && info.kind != FieldKind.integer && info.kind != FieldKind.rating) return null;
     final n = double.tryParse(text.trim());
     if (n == null) return 'A number';
     if (info.kind == FieldKind.integer && n != n.roundToDouble()) return 'A whole number';
     final unit = info.unit.isEmpty ? '' : ' ${info.unit}';
     if (info.min != null && n < info.min! || info.max != null && n > info.max!) {
-      return '${shortNumber(info.min ?? 0)} to ${shortNumber(info.max ?? 0)}$unit';
+      final lo = info.min == null ? null : shortNumber(info.min!), hi = info.max == null ? null : shortNumber(info.max!);
+      return lo == null
+          ? 'At most $hi$unit'
+          : hi == null
+          ? 'At least $lo$unit'
+          : '$lo to $hi$unit';
     }
     return null;
   }
+
+  /// 'YYYY-MM-DD' -> the day; null for anything else, a 31st of February included.
+  static DateTime? readDate(String text) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text.trim());
+    if (m == null) return null;
+    final d = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    return d.month == int.parse(m[2]!) && d.day == int.parse(m[3]!) ? d : null;
+  }
+
+  static String writeDate(DateTime d) =>
+      '${'${d.year}'.padLeft(4, '0')}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) => switch (info.kind) {
@@ -84,12 +111,22 @@ class FieldEditor extends StatelessWidget {
       partKind: partKind,
       arenaPick: arenaPick,
     ),
+    FieldKind.choices => ChoicesEditor(
+      info: info,
+      value: value,
+      onChanged: onChanged,
+      missing: missing,
+      changed: changed,
+      custom: custom,
+      gamePick: gamePick,
+    ),
     _ => _text(context),
   };
 
   InputDecoration _decoration(BuildContext context, {Widget? suffix, bool label = true}) {
     final cs = Theme.of(context).colorScheme;
-    final hint = helper ?? (info.hint.isEmpty ? null : info.hint);
+    final pick = gamePick != null && value.trim().isEmpty ? 'Empty: the game counts it as $gamePick' : null;
+    final hint = helper ?? pick ?? (info.hint.isEmpty ? null : info.hint);
     return InputDecoration(
       // + marks a column added with the tool (purple header in the workbook)
       labelText: !label ? null : '${info.label ?? info.name}${custom ? '  +' : ''}',
@@ -118,9 +155,31 @@ class FieldEditor extends StatelessWidget {
           icon: const Icon(Icons.arrow_drop_down),
           onSelected: onChanged,
           itemBuilder: (_) => [
-            for (final c in info.choices) CheckedPopupMenuItem(value: c, checked: value.trim() == c, child: Text(c)),
+            for (final c in info.choices) 
+              CheckedPopupMenuItem(value: c, checked: value.trim() == c, child: Text(info.choiceLabel(c))),
             if (value.isNotEmpty) const PopupMenuItem(value: '', child: Text('(empty)')),
           ],
+        ),
+      if (info.kind == FieldKind.date)
+        IconButton(
+          tooltip: 'Pick a day',
+          icon: const Icon(Icons.calendar_today_outlined, size: 18),
+          onPressed: () async {
+            final now = DateTime.now();
+            final d = await showDatePicker(
+              context: context,
+              firstDate: DateTime(1999),
+              lastDate: DateTime(now.year + 3, 12, 31),
+              initialDate: _within(readDate(value) ?? now, now),
+            );
+            if (d != null) onChanged(writeDate(d));
+          },
+        ),
+      if (gamePick != null && value.trim().isEmpty)
+        IconButton(
+          tooltip: 'Use $gamePick',
+          icon: const Icon(Icons.keyboard_tab, size: 18),
+          onPressed: () => onChanged(gamePick!),
         ),
       if (onPick != null)
         IconButton(tooltip: pickTooltip ?? 'Choose', icon: Icon(pickIcon, size: 20), onPressed: onPick),
@@ -131,7 +190,11 @@ class FieldEditor extends StatelessWidget {
       onSubmit: onSubmit,
       minLines: 1,
       maxLines: info.kind == FieldKind.long ? 8 : 1,
-      keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : null,
+      keyboardType: number
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : info.kind == FieldKind.link
+          ? TextInputType.url
+          : null,
       decoration: _decoration(
         context,
         suffix: icons.length == 1
@@ -143,6 +206,12 @@ class FieldEditor extends StatelessWidget {
             : null,
       ),
     );
+  }
+
+  /// The date picker refuses a first day outside its range.
+  static DateTime _within(DateTime d, DateTime now) {
+    final lo = DateTime(1999), hi = DateTime(now.year + 3, 12, 31);
+    return d.isBefore(lo) ? lo : d.isAfter(hi) ? hi : d;
   }
 
   /// yes / no / empty as the text a cell holds: 1, 0, ''.

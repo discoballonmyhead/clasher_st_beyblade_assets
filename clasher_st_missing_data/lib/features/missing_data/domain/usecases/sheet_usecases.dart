@@ -1,5 +1,6 @@
 import '../../../../core/error/failure.dart';
 import '../entities/field_info.dart';
+import '../entities/open_point.dart';
 import '../entities/row.dart';
 import '../entities/sheet_analysis.dart';
 import '../repositories/missing_data_repository.dart';
@@ -19,9 +20,17 @@ class ListRows {
           String query = '',
           RowSort sort = RowSort.sheet,
           GapScope scope = GapScope.usual,
-          String? generation}) =>
+          String? generation,
+          String? point}) =>
       _repo.rows(sheet,
-          field: field, query: query, sort: sort, scope: scope, generation: generation);
+          field: field, query: query, sort: sort, scope: scope, generation: generation, point: point);
+}
+
+/// What to look at on a tab (variants without a label, two originals with the same name ...).
+class GetOpenPoints {
+  const GetOpenPoints(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<List<OpenPoint>>> call(String sheet) => _repo.openPoints(sheet);
 }
 
 /// How each column of a tab is edited (dropdowns, sliders, units, sections).

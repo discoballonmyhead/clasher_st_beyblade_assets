@@ -34,7 +34,8 @@ EXAMPLE_EXTRAS = {("blades", 65): {"bladerIDs": "BL1, BL2", "model3d": "models/e
                                    "credits": "EXAMPLE: @kai_photos (picture)",
                                    # EXAMPLE Bey Arena values (not measured)
                                    "diameterMm": 48, "contactPoints": 3, "unbalance": 6, "recoil": 6.5,
-                                   "abilities": "smash; harden(seconds=3)"},
+                                   "abilities": "smash; harden(seconds=3)", "arenaAttunements": "attack, dash, fire"},
+                  ("blades", 66): {"arenaMedal": 1},
                   ("ratchets", 13): {"diameterMm": 34, "unbalance": 3, "abilities": "none"},
                   ("bits", 13): {"tipShape": "flat", "tipWidthMm": 6, "friction": 7, "aggression": 8, "unbalance": 6,
                                  "orbitRadius": 7.5, "abilities": "rail_rush"},
@@ -138,7 +139,7 @@ def build_products(path, examples):
                  releaseDate="2023-07-08", itemCost=10.00, currency="USD",
                  description="Includes Dran Sword, 3-60, F (+ launcher)"),
             dict(tt, productID="P2", productName="Xtreme Stadium", productType="Stadium", sku="BX-10",
-                 description="EXAMPLE accessory product -> also has an Accessories row + ProductContents link"),
+                 description="EXAMPLE stadium product -> also has a Stadiums row + ProductContents link"),
             dict(tt, productID="P3", productName="BX-50 Random Booster (EXAMPLE name)", productType="Random Booster",
                  sku="BX-50", description="EXAMPLE parent product: the random booster as a whole"),
             dict(tt, productID="P4", parentProductId="P3", variantLabel="06", productName="BX-50 Random Booster 06",
@@ -150,8 +151,18 @@ def build_products(path, examples):
         ]
         for r in rows:
             book.write(prods, r, "productID")
-        book.write(acc, dict(base, dataID=1, accessoryType="Stadium", subType="Standard", manufacturer="Takara-Tomy",
-                             code="BX-10", name="Xtreme Stadium", description="EXAMPLE"), "dataID")
+        tk = dict(base, manufacturer="Takara-Tomy")
+        book.write(acc, dict(tk, dataID=2, accessoryType="DeckBox", name="EXAMPLE Deck Box",
+                             description="EXAMPLE: deck boxes and battle passes stay on this tab"), "dataID")
+        # the three tabs share one id space with Accessories; ProductContents links all of them as Accessories
+        book.write(book.named_sheet("Stadiums"), dict(
+            tk, dataID=1, code="BX-10", name="Xtreme Stadium", description="EXAMPLE", stadiumType="xtreme"), "dataID")
+        book.write(book.named_sheet("Launchers"), dict(
+            tk, dataID="LN-0001", name="EXAMPLE String Launcher", description="EXAMPLE", launcherType="string",
+            spinDir="right", takesGrip=1), "dataID")
+        book.write(book.named_sheet("Grips"), dict(
+            tk, dataID="GR-0001", name="EXAMPLE Grip", description="EXAMPLE", fits="string, winder",
+            gripStyle="straight"), "dataID")
         for r in [("P1", "Parts_X_Blades", 65, 1), ("P1", "Parts_X_Ratchets", 13, 1), ("P1", "Parts_X_Bits", 13, 1),
                   ("P2", "Accessories", 1, 1),
                   ("P4", "Parts_X_MainBlades", 1, 1), ("P4", "Parts_X_AssistBlades", 2, 1),

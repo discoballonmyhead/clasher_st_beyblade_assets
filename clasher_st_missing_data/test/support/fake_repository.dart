@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:missing_data_app/core/error/failure.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/field_info.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/fill_proposal.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/open_point.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/row.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/row_lifecycle.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/sheet_analysis.dart';
@@ -102,6 +103,8 @@ class FakeRepository implements MissingDataRepository {
         arenaMissing: infos.isEmpty
             ? null
             : rowsData.values.where((v) => _arenaFields.any((f) => v[f] == null)).length,
+        points: points.where((p) => p.error).fold(0, (n, p) => n + p.rows),
+        movable: movable,
       ),
     ],
     dirty: dirty,
@@ -158,10 +161,12 @@ class FakeRepository implements MissingDataRepository {
     RowSort sort = RowSort.sheet,
     GapScope scope = GapScope.usual,
     String? generation,
+    String? point,
   }) async {
     final list = [
       for (final e in rowsData.entries)
-        if ((field == null || e.value[field] == null) &&
+        if ((point == null || (rowPoints[e.key] ?? const []).any((p) => p.code == point)) &&
+            (field == null || e.value[field] == null) &&
             (query.isEmpty ||
                 '${e.key} ${e.value['name']}'.toLowerCase().contains(
                   query.toLowerCase(),
@@ -209,12 +214,34 @@ class FakeRepository implements MissingDataRepository {
       customFields: customColumns,
       arenaMissing: [for (final f in _arenaFields) if (rowsData[id]![f] == null) f],
       arenaPick: arenaPick,
+      points: rowPoints[id] ?? const [],
+      gamePicks: gamePicks[id] ?? const {},
       linkNames: {
         for (final f in ['parentPartId', 'splitTopDataId', 'splitBottomDataId'])
           if (rowsData['${rowsData[id]![f]}'] != null) f: '${rowsData['${rowsData[id]![f]}']!['name']}',
       },
     ),
   );
+
+  List<OpenPoint> points = const [];
+  Map<String, List<RowPoint>> rowPoints = const {};
+  Map<String, Map<String, String>> gamePicks = const {};
+  Map<String, List<FillProposal>> fixes = const {};
+  int movable = 0;
+
+  @override
+  Future<Result<List<OpenPoint>>> openPoints(String sheet) async => Ok(points);
+
+  @override
+  Future<Result<List<FillProposal>>> pointFixes(String sheet, String code) async => Ok(fixes[code] ?? const []);
+
+  @override
+  Future<Result<GearMove>> moveGear() async {
+    final n = movable;
+    movable = 0;
+    dirty = true;
+    return Ok(GearMove(moved: {'Launchers': n}));
+  }
 
   /// How the editor edits columns; empty = an engine that doesn't say (plain text fields).
   Map<String, FieldInfo> infos = const {};

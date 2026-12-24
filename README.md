@@ -17,6 +17,8 @@ Humans manage three Excel workbooks → the packager turns them into `data/*.jso
 | `app_features/` | app features kept in step with the data: `beyblade/` (reads 3D models, stock combos, bladers, credits) and `contributions/` (Settings → Help complete the catalog) – see its README |
 | `submissions/` | the Google Apps Script web app that stores pictures people send from the app in a Google Sheet + Drive; Clasher Studio reviews and applies them – see its README |
 | `beyblade_store.py` | shared workbook read/write helper |
+| `beyblade_gear.py` | the Launchers, Grips and Stadiums tabs: columns, allowed values, ids |
+| `part_family.py` | originals and variants: what can't be right (wrong parent, missing label, a medal on an original ...), the suggested fixes, and `arena_parts.json` for the game |
 | `missing_data_tool.py` | finds empty fields / images per tab and fills them (auto, from the wiki, or by hand) |
 | `translation_tool.py` | translations for any Flutter app: reads its TrTokens / default English / language registry (never writes the project), keeps the sheet in step, checks placeholders, exports the constants and builds `lang_<code>.zip` packs. Used by Clasher Studio's Translations section |
 | `studio_tool.py` | engine behind Clasher Studio's Publish and Scrapers sections: hobbies/generations (`studio_workspace.json`), packaging profiles (`packaging_profiles.json`), package → commit + push → release files → GitHub release (git + gh), scraper targets, settings and per-generation code (`scrapers/<hobby>/<generation>.py`) |
@@ -37,7 +39,8 @@ and options in `~/.clasher_tools.json`. Every edit stamps the row's `updated_at`
   **X** (Blades, Ratchets, Bits, LockChips, Main/Assist/Metal/OverBlades). `system` says which system inside the series.
   Manufacturers: Takara-Tomy and Hasbro.
 * **beyblade_products.xlsx** – `Products` (every release incl. launchers, stadiums, sets, TCG packs; both
-  Takara-Tomy and Hasbro), `Accessories`, `ProductContents` (product → part/accessory/card links),
+  Takara-Tomy and Hasbro), `Launchers`, `Grips`, `Stadiums`, `Accessories` (deck boxes, battle passes and the rest),
+  `ProductContents` (product → part/accessory/card links),
   `CodeSeries` (BX, UX, CX, B, BB, BBG, ... per manufacturer; drives the update mode).
 * **beyblade_tcg.xlsx** – `TCG_Sets`, `TCG_Cards` (hobby `Beyblade TCG`). Today: the V-Force TCG (`hobbyGeneration`
   `Original`; Battle Edge / Spin Strength / Game Text / Lore). The Beyblade X TCG isn't released yet.
@@ -89,6 +92,38 @@ part. Filled cells are what make two attack blades play differently.
 * Existing workbooks get the columns the first time you open them in the tool or Clasher Studio (save to keep).
 * In Clasher Studio, the **Bey Arena** chip lists what is missing. Auto-fill offers starting values for the ratings, tip
   shapes and abilities.
+
+**The game's originals and variants:** an original has an empty `parentPartId`; every recolor points at it and is one of
+its medals.
+
+| column | on | what |
+|---|---|---|
+| `arenaAttunements` | originals (blades, ratchets, bits) | up to three ids, `fire, ice, launch`. Empty: the game picks three that suit the part |
+| `arenaMedal` | variants | the medal that unlocks this look, a whole number from 1. Empty: the next free one, in `dataID` order |
+
+Both never count as missing. The tools list what can't be right under **To check** (Clasher Studio) or with `points`:
+```bash
+python missing_data_tool.py points --workbook beyblade_parts.xlsx
+```
+Show the suggested fixes for one kind without changing anything, then run it without `--dry-run`:
+```bash
+python missing_data_tool.py points --workbook beyblade_parts.xlsx --fix parent --dry-run
+```
+The packager writes `data/_arena/arena_parts.json` (and `arena_parts_report.csv`). Upload it in the admin app under
+Bey Arena > Parts, after the release is out: the game only accepts parts that are in the released catalog.
+
+**Launchers, grips and stadiums** have their own tabs: launcher type, spin, takes a grip, pull length; which launchers
+a grip fits and its style; stadium type, shape, diameter, pockets, players, WBO events, matching Bey Arena stadium.
+All have weight, price, release date, credits and `sourceUrl` (the page a row was checked against; not packaged).
+* Rows already in `Accessories` move with one button in Clasher Studio, or with the command below. Ids and pictures stay
+  the same, so nothing that points at them breaks. The new columns that can be read from the old row are filled.
+  ```bash
+  python missing_data_tool.py move-gear --workbook beyblade_products.xlsx
+  ```
+* The four tabs share one set of ids. New rows get `LN-0001`, `GR-0001` or `ST-0001`. `ProductContents` keeps linking
+  all of them with `partType` `Accessories`.
+* The packager writes `launchers.json`, `grips.json` and `stadiums.json`, and keeps copies in `accessories.json` for app
+  versions that only read that file (marked `copyOf`).
 
 **3D models, stock combos and bladers (all optional):**
 * `model3d` on every part tab and on `StockCombos`: a `.glb` file (path relative to the workbook's folder, e.g.
@@ -182,7 +217,7 @@ python fandom_scraper.py --status
   existing product (e.g. BX-01 at CoroCoro Spirit Festival) becomes a variant of it. Each *new* product's page
   is then opened for the box image, random-booster items (`CX-05 01: HellsReaper T4-70K` → variant products
   with `parentProductId`) and contents (Blade/Ratchet/Bit; CX: Lock Chip + Main Blade + Ratchet + Bit).
-  Launchers, grips, stadiums and cases also get an `Accessories` row.
+  Launchers, grips and stadiums also get a row on their own tab, cases an `Accessories` row.
 * Update mode: 1) re-reads the list pages and adds only rows not in the store, 2) per sequential series in
   `CodeSeries` searches for codes after the highest one in `Products` (e.g. BX-57 → BX-58, BX-59 …) until 3
   in a row are missing – catches releases the lists don't have yet (the lists also skip numbers, e.g. BX-55).
@@ -201,7 +236,7 @@ python beyblade_data.py --parts beyblade_parts.xlsx --products beyblade_products
 ```
 (or run without arguments for the GUI). X parts keep their old file names (`blades.json` ...); other
 generations are prefixed (`burstLayers.json`, `metalFightFusionWheels.json`); plus `products.json`,
-`accessories.json`, `productContents.json`, `codeSeries.json`, `tcgSets.json`, `tcgCards.json`.
+`launchers.json`, `grips.json`, `stadiums.json`, `accessories.json`, `productContents.json`, `codeSeries.json`, `tcgSets.json`, `tcgCards.json`.
 
 ## Release (GitHub release + app)
 ```bash

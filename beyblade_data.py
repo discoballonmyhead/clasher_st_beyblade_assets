@@ -32,7 +32,9 @@ import openpyxl
 from PIL import Image as PILImage
 
 import beyblade_arena as ARENA
+import beyblade_gear as GEAR
 import beyblade_schema as S
+import part_family as FAMILY
 
 WEBP_QUALITY = 85
 # Image encoding releases the GIL, so a thread per core encodes that many images at once.
@@ -177,12 +179,13 @@ def stat_values(row, where=""):
     return row
 
 
-def arena_values(sheet_key, row, where=""):
-    """The Bey Arena columns in their stored form ("45.2 mm" -> 45.2, "Flat" -> "flat"). Something the arena can't
-    read is left as typed (the catalog check reports it)."""
-    for c in ARENA.fields(sheet_key):
-        if c in row and c not in ARENA.SPLIT_IDS:
-            new, problem = ARENA.clean(sheet_key, c, row[c])
+def typed_values(sheet_key, row, where=""):
+    """Columns with a kind of their own (the Bey Arena's, and those of launchers, grips and stadiums) in their stored
+    form ("45.2 mm" -> 45.2, "Flat" -> "flat"). Something that can't be read is left as typed (the catalog check
+    reports it)."""
+    for c, info in S.typed_fields(sheet_key).items():
+        if c in row and c not in ARENA.SPLIT_IDS and info["kind"] not in ("id", "text"):
+            new, problem = ARENA.clean_as(info, row[c])
             if problem is None:
                 if isinstance(row[c], str) and new is not None and str(new) != row[c].strip():
                     _STAT_NOTES.append(f"{where}: {c} {row[c]!r} -> {new!r}")
@@ -190,10 +193,10 @@ def arena_values(sheet_key, row, where=""):
     return row
 
 
-def flags_01(row):
+def flags_01(row, typed=()):
     """0/1 columns (simpleRatchet, requiresSimpleRatchet, integratedRatchet ...) as 1 / 0; blank stays blank
     (the app reads blank as 0). Hand-typed TRUE / yes / x become 1."""
-    for k in S.FLAG_COLUMNS & row.keys():
+    for k in (S.FLAG_COLUMNS - set(typed)) & row.keys():
         v = row[k]
         if v is None or (isinstance(v, str) and not v.strip()):
             row[k] = None
@@ -292,7 +295,7 @@ def package_models(rows, prefix, id_field, book_dir, out_dir, base_url, log, tit
         r["model3dHash"] = hashlib.sha1(data).hexdigest()[:12]
         n += 1
     if models_dir.is_dir():  # models of ids this tab no longer has
-        own = re.compile(rf"{re.escape(prefix)}-[^-]+\.glb")
+        own = re.compile(rf"{re.escape(prefix)}-.+\.glb")
         for f in models_dir.iterdir():
             if own.fullmatch(f.name) and f.name not in keep:
                 f.unlink()
@@ -357,7 +360,7 @@ def process_image_sheet(ws, prefix, id_field, img_field, min_field, out_dir, bas
             encoded = dict(ex.map(encode, jobs.items()))
     # pictures of ids this tab no longer has (deleted or renumbered rows) would linger in the image packs
     keep = {name for name, _ in jobs.values()}
-    own = re.compile(rf"{re.escape(prefix)}-[^-]+(-[A-Za-z]+Image)?(-min)?\.webp")
+    own = re.compile(rf"{re.escape(prefix)}-.+\.webp")
     stale = [f for f in out_images_dir.iterdir() if own.fullmatch(f.name) and f.name not in keep]
     for f in stale:
         f.unlink()
@@ -382,9 +385,13 @@ def process_image_sheet(ws, prefix, id_field, img_field, min_field, out_dir, bas
             row.pop(m, None)
         text_ids(row)
         id_lists(row)
-        flags_01(row)
+        flags_01(row, S.typed_fields(prefix))
         stat_values(row, f"{ws.title} #{data_id}")
-        arena_values(prefix, row, f"{ws.title} #{data_id}")
+        typed_values(prefix, row, f"{ws.title} #{data_id}")
+        if "fits" in row and prefix in GEAR.JSON_SHEETS:
+            row["fits"] = ARENA.split_choices(row["fits"]) if row["fits"] else None
+        for c in S.WORKBOOK_ONLY:
+            row.pop(c, None)
         for f, m, tag in pairs[1:]:
             for col, kind in ((f, "full"), (m, "min")):
                 hit = encoded.get((i, tag + kind))
@@ -500,6 +507,30 @@ def package_diff(prev, out_dir):
     return out
 
 
+def copy_gear(out_dir, manifest, log):
+    """App versions from before launchers.json, grips.json and stadiums.json only know accessories.json, so a copy of
+    each row goes there too. Newer versions use the row from its own file."""
+    def read(name):
+        p = out_dir / f"{name}.json"
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+    rows = [r for r in read("accessories") if not r.get(GEAR.COPY_MARK)]
+    have, n = {str(r.get("dataID")) for r in rows}, 0
+    keep = ("dataID", "parentPartId", "variantLabel", "manufacturer", "hobbyName", "hobbyGeneration", "code", "name",
+            "mass", "itemCost", "description", "credits", "incompleteData", "updated_at", "imageUrl", "imageHash",
+            "minifiedImageUrl", "minifiedImageHash", "launcherType", "spinDir", "fits")
+    for sheet, kind in GEAR.TYPE_OF.items():
+        for r in read(sheet):
+            if str(r.get("dataID")) not in have:
+                rows.append({**{k: r[k] for k in keep if k in r}, "accessoryType": kind,
+                             "subType": r.get("launcherType") or r.get("stadiumType") or r.get("gripStyle"),
+                             GEAR.COPY_MARK: sheet})
+                n += 1
+    if n:
+        _dump(out_dir / "accessories.json", rows)
+        manifest["sheets"].setdefault("accessories", {})["rowCount"] = len(rows)
+        log(f"  accessories.json: + copies of {n} launchers, grips and stadiums, for app versions that only read this file")
+
+
 def read_bookkeeping(wb, workbook_name):
     """_edit_log and _columns of one workbook -> (log entries, custom columns), tagged with the workbook."""
     def rows(name):
@@ -566,6 +597,7 @@ def package(workbooks, out_dir: Path, base_url: str, log=print):
                 continue  # README, Lists, _scrape_log, ...
             done[name] = path.name
 
+    copy_gear(out_dir, manifest, log)
     manifest["imagesByGeneration"] = {g: {k: len(v) for k, v in s.items()} for g, s in images_by_generation.items()}
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (out_dir / "_images_by_generation.json").write_text(json.dumps(images_by_generation), encoding="utf-8")
@@ -582,6 +614,13 @@ def package(workbooks, out_dir: Path, base_url: str, log=print):
     report_changes(out_dir, prev, prev_when, edit_log, custom_cols, manifest, log)
     import wanted  # what's missing, for the app's "Help complete the catalog" page (data/_wanted.json)
     wanted.write(out_dir, log)
+
+    sheets = {k: json.loads((out_dir / f"{k}.json").read_text(encoding="utf-8")) for k in ARENA.PART_KIND
+              if (out_dir / f"{k}.json").exists()}
+    if any(sheets.values()):  # for the admin app: Bey Arena > Parts > Upload, once the release is out
+        n = FAMILY.write_arena_parts(sheets, out_dir / "_arena")
+        log(f"Bey Arena parts file: {n} parts -> _arena/arena_parts.json (upload it in the admin app: Bey Arena > Parts, "
+            "after the release is out)")
 
     # what the app would reject or fail to read (build_release.py blocks on these)
     import catalog_check

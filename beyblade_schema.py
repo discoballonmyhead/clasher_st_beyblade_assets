@@ -11,7 +11,8 @@ THE THREE WORKBOOKS
   1. beyblade_parts.xlsx     one sheet per generation + part type: Parts_<Gen>_<Type>
                              e.g. Parts_X_Blades, Parts_Burst_Layers, Parts_Metal_FusionWheels
   2. beyblade_products.xlsx  Products (every release: starters, boosters, sets, launchers,
-                             stadiums...), Accessories (launchers, stadiums, grips, cases...),
+                             stadiums...), Launchers, Grips, Stadiums (beyblade_gear.py), Accessories
+                             (deck boxes, battle passes, cases...),
                              ProductContents (what is inside each product), CodeSeries (the
                              release-code series per manufacturer/generation used by the updater)
   3. beyblade_tcg.xlsx       TCG_Sets, TCG_Cards
@@ -29,6 +30,7 @@ import re
 from collections import OrderedDict
 
 import beyblade_arena as ARENA
+import beyblade_gear as GEAR
 
 HOBBY_NAME = "Beyblade"
 
@@ -288,11 +290,15 @@ APP_REQUIRED = {
     "accessories": ["dataID", "accessoryType", "manufacturer", "hobbyName", "hobbyGeneration", "name"],
     "stockCombos": ["stockComboID", "productID", "name", "bitDataID"],
     "bladers": ["bladerID", "name"],
+    **{s: ["dataID", "manufacturer", "hobbyName", "hobbyGeneration", "name"] for s in GEAR.JSON_SHEETS},
 }
 
 PRODUCTS_COLUMNS = ["productID", "parentProductId", "variantLabel", "manufacturer", "hobbyName",
                     "hobbyGeneration", "productName", "productType", "releaseDate", "itemCost", "currency",
-                    "sku", "region", "description", CREDITS, "incompleteData", "updated_at", "deleted"]
+                    "sku", "region", "description", CREDITS, "incompleteData", "updated_at", "deleted",
+                    GEAR.SOURCE_URL]
+# Columns for the data team only: never in the packaged JSON.
+WORKBOOK_ONLY = {GEAR.SOURCE_URL}
 PRODUCTS_IMAGE_COLS = ("boxImageUrl", "minifiedBoxImage")   # names the packager already uses
 ACCESSORIES_COLUMNS = ["dataID", "parentPartId", "variantLabel", "accessoryType", "subType", "manufacturer",
                        "hobbyName", "hobbyGeneration", "code", "name", "itemCost", "description", CREDITS,
@@ -365,6 +371,8 @@ SHEETS = OrderedDict([
                          "id_prefix": "P", "images": PRODUCTS_IMAGE_COLS, "json": "products"}),
     ("Accessories",     {"book": "products", "columns": ACCESSORIES_COLUMNS, "id": "dataID",
                          "id_prefix": "", "images": ACCESSORIES_IMAGE_COLS, "json": "accessories"}),
+    *((tab, {"book": "products", "columns": GEAR.columns(js), "id": "dataID", "id_prefix": prefix,
+             "images": PART_IMAGE_COLS, "json": js}) for tab, (js, prefix, _) in GEAR.TABS.items()),
     ("ProductContents", {"book": "products", "columns": PRODUCT_CONTENTS_COLUMNS, "id": None,
                          "images": None, "json": "productContents"}),
     ("StockCombos",     {"book": "products", "columns": STOCK_COMBOS_COLUMNS, "id": "stockComboID",
@@ -380,6 +388,12 @@ SHEETS = OrderedDict([
                          "id_prefix": "", "images": TCG_CARDS_IMAGE_COLS, "json": "tcgCards"}),
 ])
 
+
+
+def typed_fields(json_sheet):
+    """{column: info} for the columns with a kind, a range or choices of their own: what the Bey Arena reads on X
+    parts (beyblade_arena.py), and launchers, grips and stadiums (beyblade_gear.py)."""
+    return ARENA.fields(json_sheet) or GEAR.fields(json_sheet)
 
 
 def image_pairs(sheet_name):
@@ -435,6 +449,9 @@ def lists():
         ("spinDir", SPIN_DIRS), ("productType", PRODUCT_TYPES), ("accessoryType", ACCESSORY_TYPES),
         ("region", REGIONS), ("currency", CURRENCIES), ("rarity", TCG_RARITIES), ("cardType", TCG_CARD_TYPES),
         ("yesNo", YES_NO), ("tipShape", ARENA.TIP_SHAPES), ("splitMode", ARENA.SPLIT_MODES),
+        ("launcherType", GEAR.LAUNCHER_TYPES), ("gripStyle", GEAR.GRIP_STYLES), ("stadiumType", GEAR.STADIUM_TYPES),
+        ("shape", GEAR.STADIUM_SHAPES), ("stadiumLegality", GEAR.STADIUM_LEGALITY),
+        ("arenaStadiumId", GEAR.ARENA_STADIUMS),
     ])
 
 
@@ -444,7 +461,16 @@ DROPDOWNS = {"manufacturer": "manufacturer", "hobbyName": "hobbyName", "hobbyGen
              "accessoryType": "accessoryType", "region": "region", "currency": "currency",
              "rarity": "rarity", "cardType": "cardType", "incompleteData": "yesNo", "wbolegality": "yesNo",
              "sequential": "yesNo", "simpleRatchet": "yesNo", "requiresSimpleRatchet": "yesNo",
-             "tipShape": "tipShape", "splitMode": "splitMode"}
+             "tipShape": "tipShape", "splitMode": "splitMode", "launcherType": "launcherType",
+             "takesGrip": "yesNo", "gripStyle": "gripStyle", "stadiumType": "stadiumType", "shape": "shape",
+             "arenaStadiumId": "arenaStadiumId"}
+# where a column of the same name means something else on one tab
+SHEET_DROPDOWNS = {"Stadiums": {"wbolegality": "stadiumLegality"}}
+
+
+def dropdown(sheet_name, column):
+    """The list behind a column's dropdown on this tab, or None."""
+    return SHEET_DROPDOWNS.get(sheet_name, {}).get(column) or DROPDOWNS.get(column)
 
 
 # -----------------------------------------------------------------------------

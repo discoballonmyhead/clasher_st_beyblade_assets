@@ -136,7 +136,7 @@ class ContributeCubit extends Cubit<ContributeState> {
         null => TargetGroup.parts,
         'bladers' => TargetGroup.bladers,
         'products' => TargetGroup.products,
-        'accessories' => TargetGroup.accessories,
+        'accessories' || 'launchers' || 'grips' || 'stadiums' => TargetGroup.accessories,
         'other' => TargetGroup.other,
         _ => TargetGroup.parts,
       };

@@ -306,4 +306,51 @@ void main() {
     expect(engines.isOpen(products), isFalse);
     await repo.save();
   }, skip: hasTools ? false : 'missing_data_tool.py not found next to the app');
+
+  test('open points, the game\'s columns and moving accessories against the real engine', () async {
+    final products = '${File(workbook).parent.path}/beyblade_products.xlsx';
+    await File('$toolsDir/samples/beyblade_products.xlsx').copy(products);
+    await repo.open(workbook);
+    final infos = (await repo.fieldInfo('Parts_X_Blades')).valueOrNull!;
+    expect(infos['arenaAttunements']!.kind, FieldKind.choices);
+    expect(infos['arenaAttunements']!.max, 3);
+    expect(infos['arenaAttunements']!.choiceLabel('fire'), 'Fire power');
+    expect(infos['arenaAttunements']!.only, 'original');
+    expect(infos['arenaMedal']!.only, 'variant');
+
+    // an original with a label, and a medal it can't have
+    final all = (await repo.rows('Parts_X_Blades')).valueOrNull!.rows;
+    final details = [for (final r in all) (await repo.row('Parts_X_Blades', r.id)).valueOrNull!];
+    final original = details.firstWhere((d) => d.parentId == null);
+    expect(original.gamePicks['arenaAttunements']!.split(', '), hasLength(3));
+    await repo.updateRow('Parts_X_Blades', original.id, {'variantLabel': 'Metal Coat', 'arenaMedal': '2'});
+    final broken = (await repo.row('Parts_X_Blades', original.id)).valueOrNull!;
+    expect(broken.points.where((p) => p.error).map((p) => p.code), containsAll(['label', 'medal']));
+    expect(broken.points.firstWhere((p) => p.code == 'medal').fix, {'arenaMedal': ''});
+
+    final points = (await repo.openPoints('Parts_X_Blades')).valueOrNull!;
+    final medal = points.firstWhere((p) => p.code == 'medal');
+    expect((await repo.rows('Parts_X_Blades', point: 'medal')).valueOrNull!.total, medal.rows);
+    final fixes = (await repo.pointFixes('Parts_X_Blades', 'medal')).valueOrNull!;
+    expect(fixes.single.replace, isTrue);
+    expect((await repo.applyProposals('Parts_X_Blades', fixes)).valueOrNull, 1);
+    expect((await repo.openPoints('Parts_X_Blades')).valueOrNull!.map((p) => p.code), isNot(contains('medal')));
+
+    final extras = (await repo.pointFixes('Parts_X_Blades', 'gameExtras')).valueOrNull!;
+    expect(extras, isNotEmpty);
+    expect((await repo.applyProposals('Parts_X_Blades', extras)).valueOrNull, extras.length);
+
+    final before = (await repo.open(products)).valueOrNull!;
+    final id = (await repo.addRow('Accessories', values: {'name': 'String Launcher', 'accessoryType': 'Launcher'})).valueOrNull!;
+    expect((await repo.summary()).valueOrNull!.sheets.firstWhere((s) => s.name == 'Accessories').movable, greaterThan(0));
+    final move = (await repo.moveGear()).valueOrNull!;
+    expect(move.moved['Launchers'], greaterThan(0));
+    final launcher = (await repo.row('Launchers', id)).valueOrNull!;
+    expect(launcher.values['name'], 'String Launcher');
+    expect((await repo.fieldInfo('Launchers')).valueOrNull!['launcherType']!.kind, FieldKind.choice);
+    expect((await repo.fieldInfo('Launchers')).valueOrNull!['releaseDate']!.kind, FieldKind.date);
+    expect((await repo.fieldInfo('Grips')).valueOrNull!['fits']!.kind, FieldKind.choices);
+    expect((await repo.undo()).valueOrNull, contains('move'));
+    expect(before.sheets.map((s) => s.name), containsAll(['Launchers', 'Grips', 'Stadiums']));
+  }, skip: hasTools ? false : 'tools folder not found');
 }

@@ -1,12 +1,14 @@
 """What the Bey Arena needs to know about a part, in one place.
 
-The columns (diameterMm, contactPoints, tipShape, abilities ...), what each one may hold, the abilities a part can
-have (arena_abilities.json) and starting values for blank cells. Used by the schema, the missing data tool, the
-packager, the catalog check and Clasher Studio, so they all agree.
+The columns (diameterMm, contactPoints, tipShape, abilities, arenaMedal ...), what each one may hold, the abilities a
+part can have (arena_abilities.json) and starting values for blank cells. Used by the schema, the missing data tool,
+the packager, the catalog check and Clasher Studio, so they all agree. How originals and variants belong together:
+part_family.py. Launchers, grips and stadiums: beyblade_gear.py.
 
 Every arena column is optional: a blank cell means "not filled in" and the arena uses its usual value for that kind
 of part. Filled cells are what make two attack blades play differently.
 """
+import datetime as dt
 import difflib
 import json
 import os
@@ -21,6 +23,19 @@ APP_CONFIG = os.path.join(HERE, "app_features", "assets", "bey_arena", "config")
 TIP_SHAPES = ["flat", "rush", "point", "taper", "needle", "ball", "orb", "gear", "rubber", "hexa"]
 SPLIT_MODES = ["topBottom"]
 ABILITIES = "abilities"
+MEDAL = "arenaMedal"
+ATTUNEMENTS = "arenaAttunements"
+MAX_ATTUNEMENTS = 3
+MAX_MEDAL = 100
+# What an attunement makes stronger. Each part has three: the ones in arenaAttunements, else three that suit it.
+ATTUNES = OrderedDict([
+    ("attack", "Attack"), ("defense", "Defense"), ("stamina", "Stamina"), ("burst", "Burst resistance"), ("hp", "HP"),
+    ("launch", "Launch RPM"), ("dash", "Dash speed"), ("knockback", "Knockback resistance"),
+    ("ko_guard", "Ring-out resistance"), ("luck", "Luck"), ("fire", "Fire power"), ("ice", "Ice power"),
+    ("storm", "Storm power"), ("water", "Water power"), ("earth", "Earth power"), ("arcane", "Arcane power"),
+    ("focus", "Active cooldowns"), ("rhythm", "Passive cooldowns"), ("rush", "X-Dash cooldown"),
+    ("might", "Ability damage"), ("reach", "Ability area"),
+])
 
 
 def _f(label, kind, hint, essential=True, **more):
@@ -32,7 +47,16 @@ def _rating(label, low, high):
 
 
 _SIZE = dict(kind="number", unit="mm", step=0.1)
-# kind: number (min, max, unit), integer, rating (0-10), choice, part (a dataID of the same tab), abilities.
+# The game's own two. on: "original" / "variant" = only rows of that sort have it.
+_GAME = [
+    (ATTUNEMENTS, _f("Attunements", "choices", "What the part makes stronger, up to three. Empty = the game picks three "
+                     "that suit it", essential=False, on="original", max=MAX_ATTUNEMENTS, choices=list(ATTUNES),
+                     choiceLabels=dict(ATTUNES))),
+    (MEDAL, _f("Medal", "integer", "The medal that unlocks this look, from 1. Empty = the next free one",
+               essential=False, on="variant", min=1, max=MAX_MEDAL)),
+]
+# kind: number (min, max, unit), integer, rating (0-10), choice, choices (several, at most max), part (a dataID of the
+# same tab), abilities, and for beyblade_gear.py: flag, date, link, text.
 # essential False = most parts leave it empty, so it's never listed as arena data that is missing.
 FIELDS = OrderedDict([
     ("blades", OrderedDict([
@@ -41,6 +65,7 @@ FIELDS = OrderedDict([
         ("unbalance", _rating("Unbalance", "perfectly even", "very lopsided")),
         ("recoil", _rating("Recoil", "keeps its place after a hit", "bounces far off")),
         (ABILITIES, _f("Abilities", "abilities", "Whacky powers in the arena, or none")),
+        *_GAME,
         ("splitMode", _f("Comes apart", "choice", "topBottom for a blade that splits in two during a battle",
                          essential=False, choices=SPLIT_MODES)),
         ("splitTopDataId", _f("Top half", "part", "dataID of the top half", essential=False)),
@@ -50,6 +75,7 @@ FIELDS = OrderedDict([
         ("diameterMm", _f("Diameter", hint="Widest point, measured", min=10, max=80, **_SIZE)),
         ("unbalance", _rating("Unbalance", "perfectly even", "very lopsided")),
         (ABILITIES, _f("Abilities", "abilities", "Whacky powers in the arena, or none")),
+        *_GAME,
     ])),
     ("bits", OrderedDict([
         ("tipShape", _f("Tip shape", "choice", "The part that touches the floor", choices=TIP_SHAPES)),
@@ -59,11 +85,13 @@ FIELDS = OrderedDict([
         ("unbalance", _rating("Wobble", "runs straight", "wanders a lot")),
         ("orbitRadius", _rating("Orbit", "sits in the middle", "circles at the rail")),
         (ABILITIES, _f("Abilities", "abilities", "Whacky powers in the arena, or none")),
+        *_GAME,
     ])),
 ])
 PART_KIND = {"blades": "blade", "ratchets": "ratchet", "bits": "bit"}   # the word the abilities file uses
 SPLIT_IDS = ("splitTopDataId", "splitBottomDataId")
 ALL_COLUMNS = {c for fields in FIELDS.values() for c in fields}
+OWN_COLUMNS = {*SPLIT_IDS, MEDAL, ATTUNEMENTS}   # each row has its own: a variant never takes them from its original
 NUMBER_KINDS = {"number", "integer", "rating"}
 
 
@@ -179,8 +207,21 @@ def clean(json_sheet, column, value):
     """A cell in its stored form: numbers as numbers ("45.2 mm" -> 45.2), choices in their usual spelling.
     -> (value, problem or None). A value with a problem comes back as it was."""
     info = fields(json_sheet).get(column)
-    if info is None or value is None or (isinstance(value, str) and not value.strip()):
-        return (value if info is None else None), None
+    return (value, None) if info is None else clean_as(info, value)
+
+
+def split_choices(value):
+    """'Fire, ice;ice' -> ['fire', 'ice']"""
+    return list(OrderedDict.fromkeys(x.strip().lower() for x in re.split(r"[,;\n]+", str(value)) if x.strip()))
+
+
+_TRUE, _FALSE = {"1", "1.0", "true", "yes", "y", "x"}, {"0", "0.0", "false", "no", "n"}
+
+
+def clean_as(info, value):
+    """clean() for a column described by info (one of the _f above)."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None, None
     label, kind = info["label"], info["kind"]
     if kind == "abilities":
         items, wrong = parse_abilities(value)
@@ -189,6 +230,30 @@ def clean(json_sheet, column, value):
     if kind == "choice":
         hit = next((c for c in info["choices"] if c.lower() == text.lower()), None)
         return (hit, None) if hit else (value, f"{label} is one of {', '.join(info['choices'])}, not {text!r}")
+    if kind == "choices":
+        given = split_choices(value)
+        unknown = [x for x in given if x not in info["choices"]]
+        if unknown:
+            near = difflib.get_close_matches(unknown[0], info["choices"], 1)
+            return value, (f"{label}: {', '.join(map(repr, unknown))} is not one of {', '.join(info['choices'])}"
+                           + (f" (did you mean {near[0]}?)" if near else ""))
+        if len(given) > info.get("max", len(given)):
+            return value, f"{label}: {len(given)} given, {info['max']} at most"
+        return ", ".join(given), None
+    if kind == "flag":
+        t = text.lower()
+        return (1, None) if t in _TRUE else (0, None) if t in _FALSE else (value, f"{label} is yes or no, not {text!r}")
+    if kind == "date":
+        if isinstance(value, dt.date):   # what Excel makes of a typed date
+            return value.strftime("%Y-%m-%d"), None
+        try:
+            return dt.datetime.strptime(text[:10], "%Y-%m-%d").strftime("%Y-%m-%d"), None
+        except ValueError:
+            return value, f"{label} is written YYYY-MM-DD, not {text!r}"
+    if kind == "link":
+        return (text, None) if re.match(r"https?://\S+$", text, re.I) else (value, f"{label} is a web address (https://...)")
+    if kind == "text":
+        return value, None
     if kind == "part":
         m = re.fullmatch(r"(\d+)(?:\.0)?", text)
         return (int(m.group(1)), None) if m else (value, f"{label} is a dataID (a whole number), not {text!r}")
@@ -200,8 +265,9 @@ def clean(json_sheet, column, value):
     n = _plain_number(text)
     if kind == "integer" and not isinstance(n, int):
         return value, f"{label} is a whole number, not {text}"
-    if not info["min"] <= n <= info["max"]:
-        return value, f"{label} must be between {info['min']} and {info['max']}, not {n}"
+    low, high = info["min"], info.get("max")
+    if n < low or (high is not None and n > high):
+        return value, f"{label} must be " + (f"{low} or more" if high is None else f"between {low} and {high}") + f", not {n}"
     return n, None
 
 
@@ -231,6 +297,33 @@ def tip_shape_from_name(name):
     if words[0] == "gear" and words[-1] in ("flat", "rush"):
         return "gear"
     return words[-1] if words[-1] in TIP_SHAPES else None
+
+
+# The three attunements the game gives a part without its own (app: bey_arena/game/attunements.dart).
+_ATTUNE_BY_TYPE = {"attack": ["attack", "fire", "might", "rush", "storm"],
+                   "defense": ["defense", "earth", "knockback", "hp", "ice"],
+                   "stamina": ["stamina", "water", "launch", "rhythm", "ice"],
+                   "balance": ["luck", "focus", "arcane", "reach", "storm"]}
+_ATTUNE_RATCHET = ["burst", "hp", "ko_guard", "knockback", "defense", "luck", "earth"]
+_ATTUNE_BIT = ["dash", "launch", "stamina", "rush", "ko_guard", "attack", "water"]
+
+
+def usual_attunements(json_sheet, data_id, style=None):
+    """What the game picks for a part whose arenaAttunements is empty: the same three every time."""
+    kind = PART_KIND.get(json_sheet)
+    if not kind or data_id in (None, ""):
+        return []
+    pool = {"ratchet": _ATTUNE_RATCHET, "bit": _ATTUNE_BIT}.get(kind) or _ATTUNE_BY_TYPE.get(
+        str(style or "").strip().lower(), _ATTUNE_BY_TYPE["balance"])
+    h, n = 7, len(pool)
+    for c in f"{kind}:{data_id}":
+        h = (h * 131 + ord(c)) % 1000003
+    a = 0 if kind == "blade" else h % n
+    b = (a + 1 + (h // 7) % (n - 1)) % n
+    c = (b + 1 + (h // 53) % (n - 1)) % n
+    while c in (a, b):
+        c = (c + 1) % n
+    return [pool[a], pool[b], pool[c]]
 
 
 def _plain(s):
@@ -296,7 +389,8 @@ def check_rows(json_sheet, rows):
         for c in cols:
             value, problem = clean(json_sheet, c, r.get(c))
             if problem:
-                out.append((rid, f"{c}: {problem} - the arena uses its usual value"))
+                if c not in (MEDAL, ATTUNEMENTS):   # part_family.py lists those
+                    out.append((rid, f"{c}: {problem} - the arena uses its usual value"))
             elif c == ABILITIES and value:
                 odd = misfits(json_sheet, parse_abilities(value)[0])
                 if odd:

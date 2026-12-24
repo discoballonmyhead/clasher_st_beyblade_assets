@@ -60,6 +60,7 @@ from mwparserfromhell.nodes import Comment, ExternalLink, HTMLEntity, Tag, Templ
 from PIL import Image
 
 import beyblade_data
+import beyblade_gear as GEAR
 import beyblade_schema as S
 import blader_pages
 from beyblade_store import Book, norm_name
@@ -2221,9 +2222,15 @@ class Scraper:
         book = self.book("products")
         acc_type = S.ACCESSORY_PRODUCT_TYPES.get(prow["productType"])
         if acc_type:  # launcher / stadium / grip ... is itself an accessory
-            acc = book.named_sheet("Accessories")
-            r, x = book.find(acc, lambda x: norm_name(x.get("name")) == norm_name(prow["productName"])
-                             and x.get("manufacturer") == prow["manufacturer"])
+            tab = GEAR.TAB_OF.get(acc_type, "Accessories")  # launchers, grips and stadiums have their own tabs
+
+            def same(x):
+                return (norm_name(x.get("name")) == norm_name(prow["productName"])
+                        and x.get("manufacturer") == prow["manufacturer"])
+            if tab != "Accessories" and book.find(book.named_sheet("Accessories"), same)[0]:
+                tab = "Accessories"  # not moved yet: keep filling the row it has
+            acc = book.named_sheet(tab)
+            r, x = book.find(acc, same)
             vals = {"accessoryType": acc_type, "manufacturer": prow["manufacturer"], "hobbyName": S.HOBBY_NAME,
                     "hobbyGeneration": gen, "code": prow.get("sku"), "name": prow["productName"],
                     "itemCost": prow.get("itemCost"), "incompleteData": 1}
@@ -2233,9 +2240,13 @@ class Scraper:
                                       and x.get("manufacturer") == prow["manufacturer"] and not x.get("parentPartId"))
                 if base:
                     vals.update(parentPartId=base.get("dataID"), variantLabel=vm.group(2).strip())
-            r, aid, _ = book.write(acc, vals, "dataID", row=r, overwrite=self.overwrite)
-            book.set_image(acc, r, "imageUrl", full)
-            book.set_image(acc, r, "minifiedImage", mini, "min")
+            if tab != "Accessories":
+                vals["releaseDate"] = prow.get("releaseDate")
+                vals.update(GEAR.from_name(tab.lower(), prow["productName"]))
+            r, aid, _ = book.write(acc, vals, "dataID", S.SHEETS[tab]["id_prefix"], row=r, overwrite=self.overwrite)
+            full_col, mini_col = S.SHEETS[tab]["images"]
+            book.set_image(acc, r, full_col, full)
+            book.set_image(acc, r, mini_col, mini, "min")
             n += self.add_content(pid, "Accessories", aid)
         # parts named in the infobox, e.g. |blade=DranSword |ratchet=3-60 |bit=Flat
         for key, p in S.GENERATIONS[gen]["parts"].items():

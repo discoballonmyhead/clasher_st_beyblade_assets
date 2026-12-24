@@ -99,12 +99,13 @@ class RowsPanel extends StatelessWidget {
     final cubit = context.read<SheetCubit>();
     return BlocBuilder<SheetCubit, SheetState>(
       buildWhen: (a, b) =>
-          a.total != b.total || a.field != b.field || a.selected != b.selected || a.loading != b.loading,
+          a.total != b.total || a.field != b.field || a.point != b.point || a.points != b.points || a.selected != b.selected || a.loading != b.loading,
       builder: (context, st) {
         final ticked = st.selected.length;
         final text = ticked > 0
             ? '$ticked ticked'
-            : '${st.total} rows${st.field != null ? ' missing ${st.field}' : ''}';
+            : '${st.total} ${st.total == 1 ? 'row' : 'rows'}${st.field != null ? ' missing ${st.field}' : ''}'
+                  '${st.openPoint != null ? ': ${st.openPoint!.title}' : ''}';
         final label = math.min(textWidth(context, text) + 8, width * 0.45);
         return Container(
           color: ticked > 0 ? cs.secondaryContainer : null,

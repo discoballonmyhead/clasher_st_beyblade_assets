@@ -110,6 +110,9 @@ Future<void> initDependencies({
     ..registerLazySingleton(() => DiscardUnsaved(sl()))
     ..registerLazySingleton(() => AnalyzeSheet(sl()))
     ..registerLazySingleton(() => ListRows(sl()))
+    ..registerLazySingleton(() => GetOpenPoints(sl()))
+    ..registerLazySingleton(() => GetPointFixes(sl()))
+    ..registerLazySingleton(() => MoveGear(sl()))
     ..registerLazySingleton(() => GetRow(sl()))
     ..registerLazySingleton(() => UpdateRow(sl()))
     ..registerLazySingleton(() => UpdateRows(sl()))
@@ -152,6 +155,7 @@ Future<void> initDependencies({
       () => SheetCubit(
         analyze: sl(),
         listRows: sl(),
+        openPoints: sl(),
         changes: sl(),
         settings: sl(),
       ),
@@ -171,7 +175,7 @@ Future<void> initDependencies({
     )
     ..registerLazySingleton(() => WikiCubit(fill: sl(), changes: sl()))
     ..registerFactory(
-      () => AutofillCubit(proposals: sl(), apply: sl(), changes: sl()),
+      () => AutofillCubit(proposals: sl(), pointFixes: sl(), apply: sl(), changes: sl()),
     )
     ..registerLazySingleton(
       () => IdCheckCubit(check: sl(), renumber: sl(), changes: sl()),

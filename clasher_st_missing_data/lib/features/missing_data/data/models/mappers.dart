@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../../domain/entities/field_info.dart';
 import '../../domain/entities/fill_proposal.dart';
+import '../../domain/entities/open_point.dart';
 import '../../domain/entities/row.dart';
 import '../../domain/entities/row_lifecycle.dart';
 import '../../domain/entities/sheet_analysis.dart';
@@ -37,6 +38,8 @@ WorkbookSummary workbookFromJson(Json j) => WorkbookSummary(
         hobby: s['hobby'] == null ? null : _s(s['hobby']),
         json: s['json'] == null ? null : _s(s['json']),
         arenaMissing: s['arenaMissing'] == null ? null : _i(s['arenaMissing']),
+        points: _i(s['points']),
+        movable: _i(s['movable']),
       ),
   ],
   dirty: j['dirty'] == true,
@@ -114,6 +117,34 @@ RowDetail rowDetailFromJson(Json j) => RowDetail(
     for (final e in (j['linkNames'] as Map? ?? const {}).entries)
       if (e.value != null) '${e.key}': '${e.value}',
   },
+  points: [
+    for (final p in (j['points'] as List? ?? const []))
+      if (p is Map)
+        RowPoint(
+          code: _s(p['code']),
+          message: _s(p['message']),
+          error: p['error'] == true,
+          fix: {for (final e in (p['fix'] as Map? ?? const {}).entries) '${e.key}': _s(e.value)},
+          fixLabel: _opt(p['fixLabel']),
+        ),
+  ],
+  gamePicks: {
+    for (final e in (j['gamePicks'] as Map? ?? const {}).entries)
+      if (e.value != null) '${e.key}': '${e.value}',
+  },
+);
+
+OpenPoint openPointFromJson(Json j) => OpenPoint(
+  code: _s(j['code']),
+  title: _s(j['title']),
+  error: j['error'] == true,
+  rows: _i(j['rows']),
+  fixes: _i(j['fixes']),
+);
+
+GearMove gearMoveFromJson(Json j) => GearMove(
+  moved: {for (final e in (j['moved'] as Map? ?? const {}).entries) '${e.key}': _i(e.value)},
+  left: (j['left'] as List? ?? const []).length,
 );
 
 double? _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
@@ -132,6 +163,8 @@ Map<String, FieldInfo> fieldInfoFromJson(Json j) => {
         max: _d(e.value['max']),
         step: _d(e.value['step']),
         choices: _strings(e.value['choices']),
+        choiceLabels: {for (final c in (e.value['choiceLabels'] as Map? ?? const {}).entries) '${c.key}': '${c.value}'},
+        only: _opt(e.value['on']),
         required: e.value['required'] == true,
         essential: e.value['essential'] == true,
       ),
@@ -161,6 +194,9 @@ FillProposal proposalFromJson(Json j) => FillProposal(
   field: _s(j['field']),
   value: j['value'],
   source: _s(j['source']),
+  name: _s(j['name']),
+  replace: j['replace'] == true,
+  old: j['old'],
 );
 
 /// id and source go along so the change log says where each value came from.
@@ -170,6 +206,7 @@ Json proposalToJson(FillProposal p) => {
   'field': p.field,
   'value': p.value,
   'source': p.source,
+  if (p.replace) ...{'replace': true, 'old': p.old},
 };
 
 ColumnInfo columnFromJson(Json j) => ColumnInfo(

@@ -52,7 +52,7 @@ class FieldCatalogCubit extends Cubit<FieldCatalogState> {
     final info = (await _fieldInfo(sheet)).valueOrNull ?? const {};
     if (isClosed || !_asked.contains(sheet)) return;
     emit(FieldCatalogState(sheets: {...state.sheets, sheet: info}, arena: state.arena));
-    if (info.values.any((f) => f.essential) && state.arena.abilities.isEmpty) await _loadArena();
+    if (info.values.any((f) => f.kind == FieldKind.abilities) && state.arena.abilities.isEmpty) await _loadArena();
   }
 
   Future<void> _loadArena() async {

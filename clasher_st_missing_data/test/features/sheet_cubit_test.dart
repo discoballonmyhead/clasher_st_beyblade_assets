@@ -22,7 +22,7 @@ void main() {
     changes = DataChangeNotifier();
   });
 
-  SheetCubit build() => SheetCubit(analyze: AnalyzeSheet(repo), listRows: ListRows(repo), changes: changes, settings: settings);
+  SheetCubit build() => SheetCubit(analyze: AnalyzeSheet(repo), listRows: ListRows(repo), openPoints: GetOpenPoints(repo), changes: changes, settings: settings);
 
   blocTest<SheetCubit, SheetState>(
     'selecting a tab loads its analysis and rows',

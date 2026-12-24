@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:missing_data_app/app.dart';
 import 'package:missing_data_app/core/di/service_locator.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/field_info.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/fill_proposal.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/open_point.dart';
 import 'package:missing_data_app/features/translations/domain/entities/translation_project.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,7 +55,29 @@ const arenaInfos = {
   'splitTopDataId': FieldInfo(
     name: 'splitTopDataId', label: 'Top half', kind: FieldKind.part, group: FieldGroup.arena,
     hint: 'dataID of the top half'),
+  'arenaMedal': FieldInfo(
+    name: 'arenaMedal', label: 'Medal', kind: FieldKind.integer, group: FieldGroup.arena,
+    hint: 'The medal that unlocks this look, from 1. Empty = the next free one', min: 1, max: 100, only: 'variant'),
+  'arenaAttunements': FieldInfo(
+    name: 'arenaAttunements', label: 'Attunements', kind: FieldKind.choices, group: FieldGroup.arena,
+    hint: 'What the part makes stronger, up to three', max: 3, only: 'original',
+    choices: ['attack', 'defense', 'stamina', 'burst', 'hp', 'launch', 'dash', 'knockback', 'fire', 'ice', 'storm'],
+    choiceLabels: {'fire': 'Fire power', 'ice': 'Ice power', 'storm': 'Storm power', 'attack': 'Attack'}),
+  'fits': FieldInfo(
+    name: 'fits', label: 'Fits', kind: FieldKind.choices, hint: 'The launcher types it attaches to', max: 3,
+    choices: ['string', 'winder', 'other']),
+  'releaseDate': FieldInfo(
+    name: 'releaseDate', label: 'Release date', kind: FieldKind.date, hint: 'YYYY-MM-DD'),
+  'sourceUrl': FieldInfo(
+    name: 'sourceUrl', label: 'Checked against', kind: FieldKind.link, hint: 'The page this row was checked against'),
 };
+
+/// Open points of every shape: one with a fix on many rows, a rare one, and one that is only nice to have.
+const openPoints = [
+  OpenPoint(code: 'parent', title: 'Variant points at the wrong part', error: true, rows: 1, fixes: 1),
+  OpenPoint(code: 'label', title: 'Variant label missing, or on an original', error: true, rows: 165, fixes: 165),
+  OpenPoint(code: 'feel', title: 'No spin, weight, size or picture', rows: 157),
+];
 
 const arenaAbilities = ArenaInfo(abilities: [
   AbilityInfo(
@@ -81,7 +105,31 @@ Future<FakeRepository> setUpStudio() async {
     ..extraImageFields = ['fullBodyImage']
     ..infos = arenaInfos
     ..arena = arenaAbilities
-    ..arenaPick = 'blink';
+    ..arenaPick = 'blink'
+    ..points = openPoints
+    ..movable = 25
+    ..gamePicks = {
+      '204': {'arenaAttunements': 'fire, ice, storm', 'arenaMedal': '7'},
+    }
+    ..rowPoints = {
+      '204': const [
+        RowPoint(
+          code: 'parent',
+          message: '#76 DranSword is a variant itself',
+          error: true,
+          fix: {'parentPartId': '65'},
+          fixLabel: 'Point at #65 Dran Sword, Limited Metal Coat: Black Edition',
+        ),
+        RowPoint(code: 'feel', message: 'No weight'),
+      ],
+    }
+    ..fixes = {
+      'parent': const [
+        FillProposal(
+          row: 204, id: '204', name: longName, field: 'parentPartId', value: 65, old: 76, replace: true,
+          source: '#76 DranSword is a variant itself'),
+      ],
+    };
   repo.rowsData['204'] = {'name': longName, 'code': 'BX-01 LIMITED 0123456789', 'abilities': 'harden(seconds=3); nope'};
   await initDependencies(
     prefs: await SharedPreferences.getInstance(),

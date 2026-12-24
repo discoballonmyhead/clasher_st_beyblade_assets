@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../../../core/error/failure.dart';
 import '../entities/field_info.dart';
 import '../entities/fill_proposal.dart';
+import '../entities/open_point.dart';
 import '../entities/row.dart';
 import '../entities/row_lifecycle.dart';
 import '../entities/sheet_analysis.dart';
@@ -35,7 +36,17 @@ abstract class MissingDataRepository {
     RowSort sort = RowSort.sheet,
     GapScope scope = GapScope.usual,
     String? generation,
+    String? point,
   });
+
+  /// What to look at on the tab, most important first; empty for tabs (and engines) without any.
+  Future<Result<List<OpenPoint>>> openPoints(String sheet);
+
+  /// The suggested fixes for one kind of open point.
+  Future<Result<List<FillProposal>>> pointFixes(String sheet, String code);
+
+  /// Moves the launchers, grips and stadiums from Accessories to their own tabs (one undo step).
+  Future<Result<GearMove>> moveGear();
   Future<Result<RowDetail>> row(String sheet, String id);
   Future<Result<int>> updateRow(
     String sheet,
