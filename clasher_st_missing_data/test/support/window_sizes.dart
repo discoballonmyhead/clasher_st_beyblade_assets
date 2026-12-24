@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:missing_data_app/app.dart';
 import 'package:missing_data_app/core/di/service_locator.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/combo_proposal.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/field_info.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/fill_proposal.dart';
 import 'package:missing_data_app/features/missing_data/domain/entities/open_point.dart';
+import 'package:missing_data_app/features/missing_data/domain/entities/row.dart';
 import 'package:missing_data_app/features/translations/domain/entities/translation_project.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,9 +70,25 @@ const arenaInfos = {
     choices: ['string', 'winder', 'other']),
   'releaseDate': FieldInfo(
     name: 'releaseDate', label: 'Release date', kind: FieldKind.date, hint: 'YYYY-MM-DD'),
+  'bladerIDs': FieldInfo(
+    name: 'bladerIDs', label: 'Bladers', kind: FieldKind.ref, sheet: 'Bladers', several: true),
   'sourceUrl': FieldInfo(
     name: 'sourceUrl', label: 'Checked against', kind: FieldKind.link, hint: 'The page this row was checked against'),
 };
+
+/// Combos of every shape: a certain one, one to check in a set, and one without a blade.
+const comboProposals = [
+  ComboProposal(
+    productId: 'P1', product: 'Starter DranSword 3-60F', name: 'DranSword 3-60F', raw: {'productID': 'P1'},
+    parts: ['DranSword #70', '3-60 #73', 'Flat #81']),
+  ComboProposal(
+    productId: 'P71', product: '$longName Deck Set', name: 'BrachioWhip OW5-70Nr', raw: {'productID': 'P71'}, sure: false,
+    parts: ['Brachio #6 (gold)', 'Outer #10', 'Whip #18', 'Wheel #69 (BrachioWhip OW5-70Nr)', '5-70 #303', 'Narrow #283'],
+    why: ['bit: #283, #284, #285 all fit', 'assist blade: taken from another release of this combo']),
+  ComboProposal(
+    productId: 'P210', product: 'Courage Dran S 6-60V', name: 'Courage Dran S 6-60V', raw: {'productID': 'P210'}, sure: false,
+    parts: ['6-60 #334', 'Vortex #419'], missing: ['blade']),
+];
 
 /// Open points of every shape: one with a fix on many rows, a rare one, and one that is only nice to have.
 const openPoints = [
@@ -108,6 +126,13 @@ Future<FakeRepository> setUpStudio() async {
     ..arenaPick = 'blink'
     ..points = openPoints
     ..movable = 25
+    ..combos = comboProposals
+    ..otherRows = const {
+      'Bladers': [
+        RowSummary(row: 2, id: 'BL1', name: 'Ekusu Kurosu', code: '', edition: '', updatedAt: null, missing: [], hasImage: false),
+        RowSummary(row: 3, id: 'BL2', name: longName, code: '', edition: '', updatedAt: null, missing: [], hasImage: false),
+      ],
+    }
     ..gamePicks = {
       '204': {'arenaAttunements': 'fire, ice, storm', 'arenaMedal': '7'},
     }

@@ -10,6 +10,7 @@ import '../../domain/usecases/structure_usecases.dart';
 import '../cubits/field_catalog/field_catalog_cubit.dart';
 import '../cubits/workbook/workbook_cubit.dart';
 import 'fields/field_editor.dart';
+import 'fields/part_picker.dart';
 
 /// 'blades' -> 'blade': the kind of part abilities are made for.
 String? partKindOf(String? json) => switch (json) {
@@ -52,6 +53,9 @@ class _BulkDialogState extends State<_BulkDialog> {
   List<String> _columns = const [];
   String? _field;
   String _value = '';
+
+  /// The names behind the picked ids.
+  String? _names;
   bool _onlyEmpty = true;
   bool _busy = false;
   String? _error;
@@ -126,6 +130,7 @@ class _BulkDialogState extends State<_BulkDialog> {
               onChanged: (v) => setState(() {
                 _field = v;
                 _value = '';
+                _names = null;
                 _error = null;
               }),
             ),
@@ -135,7 +140,22 @@ class _BulkDialogState extends State<_BulkDialog> {
                 key: ValueKey('bulk-$field'),
                 info: info,
                 value: _value,
-                onChanged: (v) => setState(() => _value = v),
+                onChanged: (v) => setState(() {
+                  _value = v;
+                  _names = null;
+                }),
+                pickTooltip: 'Find the row',
+                helper: _names,
+                onPick: info.sheet == null
+                    ? null
+                    : () async {
+                        final got = await pickRefs(context, info, _value);
+                        if (got == null || !mounted) return;
+                        setState(() {
+                          _value = got.value;
+                          _names = got.names;
+                        });
+                      },
                 abilities: widget.catalog.arena.abilities,
                 partKind: widget.partKind,
               ),

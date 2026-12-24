@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../../core/error/failure.dart';
 import '../entities/field_info.dart';
+import '../entities/combo_proposal.dart';
 import '../entities/fill_proposal.dart';
 import '../entities/open_point.dart';
 import '../entities/row.dart';
@@ -47,6 +48,16 @@ abstract class MissingDataRepository {
 
   /// Moves the launchers, grips and stadiums from Accessories to their own tabs (one undo step).
   Future<Result<GearMove>> moveGear();
+
+  /// Rows of any tab to pick an id from, also of the workbook next to this one (parts for stock combos). At most
+  /// 200; the total says how many match.
+  Future<Result<RowsPage>> lookup(String sheet, {String query = ''});
+
+  /// The stock combos that could be added, in the order of the products.
+  Future<Result<List<ComboProposal>>> comboProposals();
+
+  /// Adds them as one undo step -> rows added. [contents]: also lists their parts in the products' boxes.
+  Future<Result<int>> addCombos(List<ComboProposal> items, {bool contents = true});
   Future<Result<RowDetail>> row(String sheet, String id);
   Future<Result<int>> updateRow(
     String sheet,

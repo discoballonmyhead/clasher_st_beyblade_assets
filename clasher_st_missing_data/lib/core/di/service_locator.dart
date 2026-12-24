@@ -10,6 +10,7 @@ import '../../features/missing_data/domain/usecases/sheet_usecases.dart';
 import '../../features/missing_data/domain/usecases/structure_usecases.dart';
 import '../../features/missing_data/domain/usecases/workbook_usecases.dart';
 import '../../features/missing_data/presentation/cubits/autofill/autofill_cubit.dart';
+import '../../features/missing_data/presentation/cubits/combos/combos_cubit.dart';
 import '../../features/missing_data/presentation/cubits/row_editor/row_editor_cubit.dart';
 import '../../features/missing_data/presentation/cubits/sheet/sheet_cubit.dart';
 import '../../features/missing_data/domain/usecases/row_lifecycle_usecases.dart';
@@ -113,6 +114,9 @@ Future<void> initDependencies({
     ..registerLazySingleton(() => GetOpenPoints(sl()))
     ..registerLazySingleton(() => GetPointFixes(sl()))
     ..registerLazySingleton(() => MoveGear(sl()))
+    ..registerLazySingleton(() => LookupRows(sl()))
+    ..registerLazySingleton(() => GetComboProposals(sl()))
+    ..registerLazySingleton(() => AddCombos(sl()))
     ..registerLazySingleton(() => GetRow(sl()))
     ..registerLazySingleton(() => UpdateRow(sl()))
     ..registerLazySingleton(() => UpdateRows(sl()))
@@ -177,6 +181,7 @@ Future<void> initDependencies({
     ..registerFactory(
       () => AutofillCubit(proposals: sl(), pointFixes: sl(), apply: sl(), changes: sl()),
     )
+    ..registerFactory(() => CombosCubit(proposals: sl(), add: sl(), changes: sl()))
     ..registerLazySingleton(
       () => IdCheckCubit(check: sl(), renumber: sl(), changes: sl()),
     )

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../../../core/bridge/engine_bridge.dart';
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/field_info.dart';
+import '../../domain/entities/combo_proposal.dart';
 import '../../domain/entities/fill_proposal.dart';
 import '../../domain/entities/open_point.dart';
 import '../../domain/entities/row.dart';
@@ -96,6 +97,19 @@ class MissingDataRepositoryImpl implements MissingDataRepository {
 
   @override
   Future<Result<GearMove>> moveGear() => _guard(() async => gearMoveFromJson(await _ds.moveGear()));
+
+  @override
+  Future<Result<RowsPage>> lookup(String sheet, {String query = ''}) =>
+      _guard(() async => rowsPageFromJson(await _ds.lookup(sheet, query)));
+
+  @override
+  Future<Result<List<ComboProposal>>> comboProposals() =>
+      _guard(() async => [for (final p in await _ds.comboProposals()) comboFromJson(p)]);
+
+  @override
+  Future<Result<int>> addCombos(List<ComboProposal> items, {bool contents = true}) => _guard(
+    () async => ((await _ds.addCombos([for (final i in items) i.raw], contents))['added'] as num? ?? 0).toInt(),
+  );
 
   @override
   Future<Result<RowDetail>> row(String sheet, String id) =>

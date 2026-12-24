@@ -14,6 +14,7 @@ class SheetInfo extends Equatable {
     this.arenaMissing,
     this.points = 0,
     this.movable = 0,
+    this.combos = false,
   });
 
   /// Rows with an open point: something that is filled in, but can't be right (a variant of a variant ...).
@@ -21,6 +22,9 @@ class SheetInfo extends Equatable {
 
   /// Accessories only: launchers, grips and stadiums that can move to their own tabs.
   final int movable;
+
+  /// Stock combos: the engine can put rows together from the parts and the products.
+  final bool combos;
 
   /// Rows the Bey Arena still needs something for; null when the arena doesn't use this tab.
   final int? arenaMissing;
@@ -45,7 +49,7 @@ class SheetInfo extends Equatable {
       gen == null || generation == gen || (generation == null && (generations.isEmpty || generations.contains(gen)));
 
   @override
-  List<Object?> get props => [name, rows, rowsWithMissing, hasImages, generation, generations, hobby, json, arenaMissing, points, movable];
+  List<Object?> get props => [name, rows, rowsWithMissing, hasImages, generation, generations, hobby, json, arenaMissing, points, movable, combos];
 }
 
 class WorkbookSummary extends Equatable {
