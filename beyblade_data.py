@@ -449,10 +449,13 @@ def _row_key(sheet, row):
     keys = ROW_KEY.get(sheet)
     if keys:
         return "|".join(str(row.get(k)) for k in keys)
-    for k in ("dataID", "productID", "setID"):
-        if k in row:
-            return str(row.get(k))
-    return None
+    # the tab's own id first: a stock combo also has a productID, and a set has several combos
+    own = next((c["id"] for c in S.SHEETS.values() if c.get("json") == sheet and c.get("id")), None)
+    for k in (own, "dataID", "productID", "setID"):
+        if k and row.get(k) not in (None, ""):
+            return str(row[k])
+    return "row " + json.dumps({k: v for k, v in row.items() if k not in UNCOMPARED}, sort_keys=True,
+                               ensure_ascii=False, default=str)[:200]
 
 
 def load_previous(out_dir):
