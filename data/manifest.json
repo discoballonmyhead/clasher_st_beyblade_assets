@@ -1,5 +1,5 @@
 {
-  "packagedAt": "2026-12-16T16:14:36.003405+00:00",
+  "packagedAt": "2026-12-26T18:53:23.769658+00:00",
   "workbooks": [
     "beyblade_parts.xlsx",
     "beyblade_products.xlsx"
@@ -16,9 +16,9 @@
       "withoutImage": 18
     },
     "ratchets": {
-      "rowCount": 434,
-      "withImage": 334,
-      "withoutImage": 100
+      "rowCount": 479,
+      "withImage": 479,
+      "withoutImage": 0
     },
     "bits": {
       "rowCount": 513,
@@ -31,28 +31,28 @@
       "withoutImage": 0
     },
     "overBlades": {
-      "rowCount": 22,
-      "withImage": 20,
-      "withoutImage": 2
+      "rowCount": 25,
+      "withImage": 25,
+      "withoutImage": 0
     },
     "metalBlades": {
-      "rowCount": 21,
-      "withImage": 15,
-      "withoutImage": 6
+      "rowCount": 24,
+      "withImage": 24,
+      "withoutImage": 0
     },
     "mainBlades": {
-      "rowCount": 59,
-      "withImage": 46,
-      "withoutImage": 13
+      "rowCount": 88,
+      "withImage": 88,
+      "withoutImage": 0
     },
     "assistBlades": {
-      "rowCount": 74,
-      "withImage": 48,
-      "withoutImage": 26
+      "rowCount": 90,
+      "withImage": 90,
+      "withoutImage": 0
     },
     "bladers": {
-      "rowCount": 0,
-      "withImage": 0,
+      "rowCount": 94,
+      "withImage": 94,
       "withoutImage": 0
     },
     "products": {
@@ -61,26 +61,50 @@
       "withoutImage": 159
     },
     "productContents": {
-      "rowCount": 636
+      "rowCount": 1539
     },
     "accessories": {
       "rowCount": 30,
-      "withImage": 27,
-      "withoutImage": 3
+      "withImage": 5,
+      "withoutImage": 0
+    },
+    "launchers": {
+      "rowCount": 15,
+      "withImage": 13,
+      "withoutImage": 2
+    },
+    "grips": {
+      "rowCount": 7,
+      "withImage": 6,
+      "withoutImage": 1
+    },
+    "stadiums": {
+      "rowCount": 3,
+      "withImage": 3,
+      "withoutImage": 0
+    },
+    "stockCombos": {
+      "rowCount": 440
+    },
+    "codeSeries": {
+      "rowCount": 0
     }
   },
   "imagesByGeneration": {
     "X": {
       "blades": 500,
-      "ratchets": 334,
+      "ratchets": 479,
       "bits": 513,
       "lockChips": 84,
-      "overBlades": 20,
-      "metalBlades": 15,
-      "mainBlades": 46,
-      "assistBlades": 48,
+      "overBlades": 25,
+      "metalBlades": 24,
+      "mainBlades": 88,
+      "assistBlades": 90,
       "products": 263,
-      "accessories": 27
+      "accessories": 5,
+      "launchers": 13,
+      "grips": 6,
+      "stadiums": 3
     },
     "Burst": {
       "burstLayers": 66
@@ -88,7 +112,7 @@
   },
   "imagesByHobby": {
     "Beyblade": {
-      "X": 1849,
+      "X": 2092,
       "Burst": 66
     },
     "Hasbro": {
@@ -96,35 +120,12 @@
     }
   },
   "changes": {
-    "previousPackagedAt": "2026-12-03T00:38:57.413133+00:00",
-    "sheets": {
-      "bits": {
-        "rowsAdded": 35,
-        "rowsChanged": 132
-      },
-      "blades": {
-        "rowsAdded": 14,
-        "rowsChanged": 4
-      },
-      "mainBlades": {
-        "rowsAdded": 4,
-        "rowsChanged": 15
-      },
-      "ratchets": {
-        "rowsAdded": 14,
-        "rowsChanged": 51
-      }
-    },
+    "previousPackagedAt": "2026-12-26T18:42:28.545384+00:00",
+    "sheets": {},
     "missingDataTool": {
-      "entriesSincePrevious": 612,
-      "byAction": {
-        "image": 251,
-        "add_row": 70,
-        "set": 280,
-        "delete_row": 3,
-        "renumber": 8
-      },
-      "totalEntries": 2712
+      "entriesSincePrevious": 0,
+      "byAction": {},
+      "totalEntries": 5020
     },
     "customColumns": []
   }
