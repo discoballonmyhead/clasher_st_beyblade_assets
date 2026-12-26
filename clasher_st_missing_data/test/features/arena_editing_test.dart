@@ -91,6 +91,7 @@ void main() {
   });
 
   testWidgets('the Bey Arena chip lists what the arena misses', (t) async {
+    repo.combos = const []; // its card is for another tab, and the list would start further down
     await startStudio(t);
     await openWorkbook(t);
     expect(editorOf('diameterMm'), findsNothing); // further down

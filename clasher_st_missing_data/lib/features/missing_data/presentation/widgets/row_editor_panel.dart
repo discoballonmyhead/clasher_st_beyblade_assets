@@ -82,6 +82,9 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
   late bool _onlyGaps = _settings.isOpen('editor.onlyGaps', fallback: false);
   String _find = '';
 
+  /// (column, id) -> the name of a row picked but not applied yet.
+  final _picked = <(String, String), String>{};
+
   @override
   Widget build(BuildContext context) => BlocBuilder<FieldCatalogCubit, FieldCatalogState>(
     builder: (context, catalog) => BlocBuilder<RowEditorCubit, RowEditorState>(
@@ -353,8 +356,9 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
     final cubit = context.read<RowEditorCubit>();
     final info = catalog.of(s.sheet)[f] ?? FieldInfo(name: f);
     final model = _modelFields.contains(f);
-    final link = _rowLinks.contains(f) || info.kind == FieldKind.part;
-    final linked = d.linkNames[f];
+    final ref = info.sheet != null;
+    final link = ref || _rowLinks.contains(f) || info.kind == FieldKind.part;
+    final linked = s.drafts.containsKey(f) ? _picked[(f, s.valueOf(f))] : d.linkNames[f];
     final variant = s.valueOf('parentPartId').trim().isNotEmpty;
     return FieldEditor(
       key: ValueKey('${s.sheet}-${d.id}-$f'),
@@ -368,19 +372,32 @@ class _RowEditorPanelState extends State<RowEditorPanel> {
       optional: _optional.contains(f),
       helper: model
           ? '.glb file (relative to the workbook folder) or https link'
-          : link && linked != null && !s.drafts.containsKey(f)
+          : link && linked != null
           ? linked
           : !info.suits(variant: variant)
           ? 'Only for ${variant ? 'originals' : 'variants'}: empty it'
           : null,
-      pickTooltip: model ? 'Choose a .glb file' : 'Find the row',
+      pickTooltip: model
+          ? 'Choose a .glb file'
+          : info.several
+          ? 'Choose the rows'
+          : 'Find the row',
       pickIcon: model ? Icons.view_in_ar_outlined : Icons.search,
       onPick: model
           ? () => cubit.pickModel3d(context.read<WorkbookCubit>().state.summary?.path, field: f)
           : link
           ? () async {
+              if (ref) {
+                final got = await pickRefs(context, info, s.valueOf(f));
+                if (got == null) return;
+                _picked[(f, got.value)] = got.names;
+                cubit.edit(f, got.value);
+                return;
+              }
               final r = await pickRow(context, sheet: s.sheet!, title: info.label ?? f, except: d.id);
-              if (r != null) cubit.edit(f, r.id);
+              if (r == null) return;
+              _picked[(f, r.id)] = r.name;
+              cubit.edit(f, r.id);
             }
           : null,
       abilities: catalog.arena.abilities,

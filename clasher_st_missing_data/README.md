@@ -77,6 +77,13 @@ everything else) to a JSON file you can keep or import on another computer.
   what the game uses by itself.
 * **Launchers, grips and stadiums** on the `Accessories` tab: **Move** puts them on their own tabs, with their own
   columns. One undo step.
+* **Stock combos** on the `StockCombos` tab: **Find combos** puts the beys of each product together from the releases your
+  parts name. **Certain** ones are ticked (every part is from that exact release). **To check** says what to look at, such
+  as a recolor whose ratchet is only known from the original release. **Part missing** can't be added until that part has
+  a row. The parts go into the box contents too, unless you untick that. One undo step. Keep `beyblade_parts.xlsx` in the
+  same folder; it is read as last saved.
+* **Links to other tabs**: a combo's product and parts, and the bladers of a blade or lock chip (`bladerIDs`), are picked
+  by name with the search button in the field, also from the other workbook. The name shows under the id.
 * **Panels**: drag the line between two panels to make one wider (the tabs, rows, editor, log, and the lists in
   Translations, Publish and Scrapers). Sizes are remembered; double-click a line for the usual size. Ctrl+B and Ctrl+E
   hide the side panels. A narrow window shows one panel at a time, and buttons that don't fit move into a menu.

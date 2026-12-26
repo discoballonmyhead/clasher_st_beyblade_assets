@@ -73,6 +73,11 @@ class EngineDataSource {
       Map<String, dynamic>.from(p as Map),
   ];
   Future<Json> moveGear() => _map('moveGear');
+  Future<Json> lookup(String sheet, String query) => _map('lookup', {'sheet': sheet, 'query': query});
+  Future<List<Json>> comboProposals() async => [
+    for (final p in (await _call('comboProposals') as List)) Map<String, dynamic>.from(p as Map),
+  ];
+  Future<Json> addCombos(List<Json> items, bool contents) => _map('addCombos', {'items': items, 'contents': contents});
   Future<Json> row(String sheet, String id) =>
       _map('row', {'sheet': sheet, 'id': id});
   Future<Json> set(String sheet, String id, Map<String, String> values) =>

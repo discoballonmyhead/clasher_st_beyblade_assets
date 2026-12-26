@@ -36,6 +36,8 @@ CLI:  python missing_data_tool.py report --workbook beyblade_parts.xlsx [--sheet
       python missing_data_tool.py add-row    --workbook beyblade_parts.xlsx --sheet Parts_X_Blades [--variant-of 65 | --copy-of 65] [--set name=Foo]
       python missing_data_tool.py points     --workbook beyblade_parts.xlsx [--sheet ...] [--fix label [--dry-run]]
       python missing_data_tool.py move-gear  --workbook beyblade_products.xlsx   (Accessories -> Launchers, Grips, Stadiums)
+      python missing_data_tool.py combos     --workbook beyblade_products.xlsx [--dry-run] [--all]   (StockCombos rows from
+                                             the parts' releases; --all: also the ones to check. Needs beyblade_parts.xlsx next to it)
       python missing_data_tool.py log        --workbook beyblade_parts.xlsx [--sheet ...] [--limit 50]
       python missing_data_tool.py inspect    --workbook beyblade_parts.xlsx [--from data]     (read-only)
       python missing_data_tool.py delete-row --workbook beyblade_parts.xlsx --sheet Parts_X_Blades --id 66 [72 ...]
@@ -65,6 +67,7 @@ import beyblade_arena as ARENA
 import beyblade_gear as GEAR
 import beyblade_schema as S
 import part_family as FAMILY
+import stock_combos as COMBOS
 from beyblade_store import Book, norm_name
 
 FULL_SIZE, MIN_SIZE, WEBP_QUALITY = 600, 128, 85
@@ -476,16 +479,34 @@ def renumberable(sheet):
 
 
 def reference_targets(sheet):
-    """Other tabs that point at this tab's ids: [(workbook kind, tab, type column, id column)]."""
+    """Other tabs that point at this tab's ids: [(workbook kind, tab, type column, id column)]. Without a type
+    column, the id column is for this tab alone."""
     if S.parse_part_sheet(sheet) or sheet == "Accessories":
         return [("products", "ProductContents", "partType", "partDataID"),
-                ("tcg", "TCG_Cards", "linkedPartType", "linkedPartDataID")]
+                ("tcg", "TCG_Cards", "linkedPartType", "linkedPartDataID"),
+                *(("products", "StockCombos", None, c) for c, to in link_columns("StockCombos").items()
+                  if to["sheet"] == sheet)]
     return []
 
 
 def reference_types(sheet):
     """How ProductContents / TCG cards name this tab (the sheet name, or the app key the packager writes)."""
     return {sheet, json_name(sheet)} - {None}
+
+
+def link_columns(sheet):
+    """The columns of a tab that hold ids of rows on another tab: {column: {"sheet", "several", "label"}}."""
+    if sheet == "StockCombos":
+        return {"productID": {"sheet": "Products", "several": False, "label": "Product"},
+                **{c: {"sheet": S.part_sheet("X", k), "several": False, "label": COMBOS.LABELS[k].capitalize()}
+                   for c, k in S.STOCK_COMBO_PART_COLUMNS.items()}}
+    if S.parse_part_sheet(sheet):
+        return {S.BLADER_IDS: {"sheet": "Bladers", "several": True, "label": "Bladers"}}
+    return {}
+
+
+def split_ids(v):
+    return [t for t in re.split(r"[,;\s]+", str(v if v is not None else "").strip()) if t]
 
 
 def sibling_workbook(path, kind):
@@ -771,7 +792,7 @@ def wiki_fill(book_path, sheet, ids, limit=None, log=print, stop_event=None, cfg
 # ── recovery journal: unsaved edits survive a closed window, a crash or a power cut ──
 
 JOURNALED = ("set_values", "set_many", "apply", "set_image", "add_column", "add_row", "undo", "restore", "delete_rows",
-             "restore_deleted", "purge_deleted", "renumber", "move_gear")
+             "restore_deleted", "purge_deleted", "renumber", "move_gear", "add_combos")
 
 
 def _jsonable(v):
@@ -829,6 +850,7 @@ class Engine:
         self.path = None
         self.cfg = None            # scraper config override (tests)
         self._cache = {}           # sheet -> {"rows": {r: row}, "missing": {r: [..]}, "opt": bool}
+        self._other = {}           # tabs of the workbook next to this one, read when needed: {"key", tab: [row]}
         self._undo = []            # [(label, [(kind, sheet, r, col, old)])]
         self.last_saved = None
         self.pending_refs = []     # reference updates for the other workbooks, written when this one is saved
@@ -1235,6 +1257,108 @@ class Engine:
         self._logged(f"move {len(gone)} rows out of Accessories", changes, entries)
         return {"moved": dict(moved), "left": left}
 
+    # ---- rows of the other workbook, combos ----------------------------------------
+    def other_rows(self, sheet):
+        """[row] of a tab in this workbook or the one next to it (as saved on disk), without deleted rows. Without
+        that workbook, the packaged data. None when there is neither."""
+        if sheet in self.book.wb.sheetnames:
+            return [x for _, x in self.book.rows(self.book.wb[sheet]) if not is_deleted(x)]
+        cfg = S.SHEETS.get(sheet)
+        path = sibling_workbook(self.path, cfg["book"] if cfg else "parts")
+        if path is None:
+            folder = os.path.join(os.path.dirname(os.path.abspath(self.path)), "data")
+            rows = load_package(folder, sheet)
+            return None if rows is None else [x for x in rows.values() if not is_deleted(x)]
+        key = (path, os.path.getmtime(path))
+        if self._other.get("key") != key:
+            self._other = {"key": key}
+        if sheet not in self._other:
+            import openpyxl
+            wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+            try:
+                rows = wb[sheet].iter_rows(values_only=True) if sheet in wb.sheetnames else iter(())
+                head = next(rows, ())
+                got = [{h: v for h, v in zip(head, vals) if h} for vals in rows]
+            finally:
+                wb.close()
+            self._other[sheet] = [x for x in got if any(not blank(v) for v in x.values()) and not is_deleted(x)]
+        return self._other[sheet]
+
+    def lookup(self, sheet, query="", limit=200):
+        """Rows of any tab, also of the other workbook, to pick an id from -> {"total", "rows": [{"id", "name",
+        "code", "edition"}]}. Every word of the query has to be in one of them."""
+        rows = self.other_rows(sheet)
+        if rows is None:
+            raise ValueError(f"{sheet} isn't in this workbook, and there is no {S.BOOK_FILES['parts']} or "
+                             f"{S.BOOK_FILES['products']} next to it")
+        idc, words, out = sheet_info(sheet)[0], (query or "").lower().split(), []
+        for x in rows:
+            if blank(x.get(idc)):
+                continue
+            hit = {"id": x[idc], "name": x.get("name") or x.get("productName") or "",
+                   "code": x.get("code") or x.get("sku") or "", "edition": x.get("variantLabel") or x.get("edition") or ""}
+            text = " ".join(str(v) for v in (*hit.values(), x.get("edition") or "")).lower()
+            if all(w in text for w in words):
+                out.append(hit)
+        return {"total": len(out), "rows": out[:limit] if limit else out}
+
+    def combo_proposals(self):
+        """Stock combos this workbook could have: stock_combos.suggest() over both workbooks."""
+        if "StockCombos" not in self.book.wb.sheetnames:
+            raise ValueError("Stock combos are in the products workbook")
+        parts = {k: self.other_rows(S.part_sheet("X", k)) for k in COMBOS.SHEETS}
+        if not any(parts.values()):
+            raise ValueError(f"The parts are needed too: put {S.BOOK_FILES['parts']} next to this workbook")
+
+        def mine(tab):
+            return self.other_rows(tab) if tab in self.book.wb.sheetnames else []
+        return COMBOS.suggest(mine("Products"), mine("ProductContents"), mine("StockCombos"), parts)
+
+    @_journaled
+    def add_combos(self, items, contents=True):
+        """Adds proposals of combo_proposals() as StockCombos rows, in one undo step. contents: also puts their
+        parts into ProductContents where they are missing. -> {"added": n, "contents": n, "ids": [..]}"""
+        ws, pc = self.book.wb["StockCombos"], self.book.wb["ProductContents"]
+        hdr = self.book.headers(pc)
+        inside = {(str(x.get("productID")), json_name(x.get("partType")) or x.get("partType"), str(x.get("partDataID"))): r
+                  for r, x in self.book.rows(pc)}
+        changes, entries, ids, links = [], [], [], 0
+        for it in items:
+            if it.get("missing"):
+                continue    # not a whole bey: the release check would refuse it
+            vals = {"productID": it["productID"], "name": it["name"], "hobbyName": it.get("hobbyName") or S.HOBBY_NAME,
+                    "hobbyGeneration": it.get("hobbyGeneration") or "X",
+                    **{c: parse_value(v) for c, v in it["parts"].items() if c in S.STOCK_COMBO_PART_COLUMNS}}
+            r, rid, _ = self.book.write(ws, vals, id_col="stockComboID", id_prefix="SC")
+            changes.append(("row", "StockCombos", r, None, None))
+            entries.append({"action": "add_row", "sheet": "StockCombos", "rowId": rid, "note": f"combo {it['name']}"})
+            ids.append(rid)
+            for c in it.get("contents") or [] if contents else []:
+                def key(i):
+                    return (str(it["productID"]), json_name(c["partType"]), str(i))
+                if key(c["partDataID"]) in inside:
+                    continue
+                new, old = parse_value(c["partDataID"]), c.get("old")
+                at = inside.pop(key(old), None) if old else None
+                if at is not None:
+                    cell = pc.cell(at, hdr["partDataID"])
+                    changes.append(("cell", "ProductContents", at, hdr["partDataID"], cell.value))
+                    cell.value = new
+                    self.book._refresh_cached_row(pc, at, False)
+                    self.book.dirty = True
+                else:
+                    at, _, _ = self.book.write(pc, {"productID": it["productID"], "partType": c["partType"],
+                                                    "partDataID": new, "quantity": 1})
+                    changes.append(("row", "ProductContents", at, None, None))
+                inside[key(new)] = at
+                links += 1
+                entries.append({"action": "set" if old else "add_row", "sheet": "ProductContents",
+                                "rowId": it["productID"], "field": c["partType"], "oldValue": old, "newValue": new,
+                                "note": f"in the box of {it['name']}"})
+        self._cache.pop("StockCombos", None)
+        self._logged(f"add {len(ids)} stock combos", changes, entries)
+        return {"added": len(ids), "contents": links, "ids": ids}
+
     # ---- open points: originals and variants, the game's columns -----------------
     def _points(self, sheet):
         if json_name(sheet) not in FAMILY.SHEETS:
@@ -1334,7 +1458,7 @@ class Engine:
     @_journaled
     def renumber(self, sheet):
         """Shifts a tab's ids to 1..N, keeping their order, and updates everything that points at them: parent ids
-        in the tab, ProductContents and TCG card links (in this workbook now; in the other workbooks next to it when
+        in the tab, ProductContents, StockCombos and TCG card links (in this workbook now; in the other workbooks next to it when
         this one is saved). One undo step; every changed id is in the change log."""
         if not self._renumberable(sheet):
             raise ValueError(f"{sheet} ids aren't plain numbers")
@@ -1414,11 +1538,11 @@ class Engine:
     def _remap_refs(book, tab, tcol, icol, types, mapping, changes=None):
         ws = book.wb[tab]
         hdr = book.headers(ws)
-        if tcol not in hdr or icol not in hdr:
-            return 0
+        if (tcol and tcol not in hdr) or icol not in hdr:
+            return 0, []
         n, gone = 0, []
         for r, x in book.rows(ws):
-            if str(x.get(tcol) or "").strip() not in types or blank(x.get(icol)):
+            if (tcol and str(x.get(tcol) or "").strip() not in types) or blank(x.get(icol)):
                 continue
             o = numeric_id(x.get(icol))
             new = mapping.get(o) if o is not None else None
@@ -1599,6 +1723,8 @@ class Engine:
                            # open points that need a fix (not the nice-to-have ones)
                            "points": sum(1 for ps in self._points(name).values()
                                          if any(FAMILY.POINTS[p["code"]][1] for p in ps)),
+                           # its rows can be put together from the parts and the products (combo_proposals)
+                           "combos": name == "StockCombos",
                            "movable": len(self.movable_gear()) if name == "Accessories" else 0,
                            # a part tab belongs to one generation; Products/Accessories/TCG hold several
                            "generation": part[0] if part else None,
@@ -1793,20 +1919,32 @@ class Engine:
     def _link_names(self, sheet, x):
         """Names of the rows of this tab that x points at (parent, split halves) -> {column: name}."""
         idc = sheet_info(sheet)[0]
-        cols = [c for c in (*PARENT_COL.get(idc, ()), *ARENA.SPLIT_IDS) if not blank(x.get(c))]
+        away = {}
+        for c, to in link_columns(sheet).items():
+            ids = split_ids(x.get(c))
+            if not ids:
+                continue
+            toc = sheet_info(to["sheet"])[0]
+            names = {str(y.get(toc)): y.get("name") or y.get("productName") or "" for y in self.other_rows(to["sheet"]) or []}
+            if any(i in names for i in ids):
+                away[c] = ", ".join(str(names.get(i, f"{i}?")) for i in ids)
+        cols = [c for c in (*PARENT_COL.get(idc, ()), *ARENA.SPLIT_IDS) if not blank(x.get(c)) and c not in away]
         if not cols:
-            return {}
+            return away
         names = {str(y.get(idc)): y.get("name") or y.get("productName") or y.get("setName") or ""
                  for _, y in self.book.rows(self.book.wb[sheet])}
-        return {c: names[str(x[c])] for c in cols if str(x[c]) in names}
+        return {**away, **{c: names[str(x[c])] for c in cols if str(x[c]) in names}}
 
     def field_info(self, sheet):
         """How each column of a tab is edited: {column: {"kind", "choices", "hint", "group", ...}}."""
         js, lists, out = json_name(sheet), S.lists(), {}
         typed, group = S.typed_fields(js), "arena" if ARENA.fields(js) else "details"
-        required = set(S.app_required(js or ""))
+        required, links = set(S.app_required(js or "")), link_columns(sheet)
         for c in self.book.headers(self.book.wb[sheet]):
-            if c in typed and typed[c]["kind"] not in ("id", "text"):
+            if c in links:
+                info = {"kind": "ref", "sheet": links[c]["sheet"], "several": links[c]["several"],
+                        "label": links[c]["label"], "group": "refs" if sheet == "StockCombos" else "details"}
+            elif c in typed and typed[c]["kind"] not in ("id", "text"):
                 info = dict(typed[c], group=group)
             elif c in S.FLAG_COLUMNS or S.DROPDOWNS.get(c) == "yesNo":
                 info = {"kind": "flag", "group": "flags"}
@@ -2071,6 +2209,9 @@ def serve(stdin=None, stdout=None):
         "points": lambda a: eng.points(a["sheet"]),
         "pointFixes": lambda a: eng.point_fixes(a["sheet"], a["code"]),
         "moveGear": lambda a: eng.move_gear(),
+        "lookup": lambda a: eng.lookup(a["sheet"], a.get("query", ""), a.get("limit", 200)),
+        "comboProposals": lambda a: eng.combo_proposals(),
+        "addCombos": lambda a: eng.add_combos(a["items"], a.get("contents", True)),
         "row": lambda a: eng.row(a["sheet"], a["id"]),
         "set": lambda a: eng.set_values(a["sheet"], a["id"], a["values"]),
         "setMany": lambda a: eng.set_many(a["sheet"], a["ids"], a["values"], a.get("onlyEmpty", False)),
@@ -2138,7 +2279,7 @@ def run_cli(argv):
     ap = argparse.ArgumentParser(description="Find and fill missing data in the workbooks")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("report", "fill", "set", "image", "wiki", "add-column", "add-row", "log", "inspect", "restore",
-                 "delete-row", "deleted", "undelete", "purge-deleted", "ids", "renumber", "points", "move-gear"):
+                 "delete-row", "deleted", "undelete", "purge-deleted", "ids", "renumber", "points", "move-gear", "combos"):
         p = sub.add_parser(name)
         p.add_argument("--workbook", required=True)
         p.add_argument("--sheet", required=name in ("set", "image", "add-row", "delete-row", "renumber"),
@@ -2162,6 +2303,9 @@ def run_cli(argv):
             p.add_argument("--fix", metavar="CODE", choices=list(FAMILY.POINTS), help="apply the suggested fixes of one "
                            f"kind of point ({', '.join(FAMILY.POINTS)})")
             p.add_argument("--dry-run", action="store_true", help="with --fix: only show them")
+        if name == "combos":
+            p.add_argument("--dry-run", action="store_true", help="only show them")
+            p.add_argument("--all", action="store_true", help="also add the ones that need a check")
         if name == "delete-row":
             p.add_argument("--id", nargs="+", required=True, help="one or more row ids")
         if name in ("undelete", "purge-deleted"):
@@ -2292,6 +2436,23 @@ def run_cli(argv):
         if changed:
             eng.save()
             print(f"{changed} cells changed, {a.workbook} saved (.bak kept)")
+        return
+    if a.cmd == "combos":
+        eng = Engine(source="cli")
+        eng.journaling = False
+        eng.open(a.workbook)
+        found = eng.combo_proposals()
+        for x in found:
+            say = f"can't: no {', '.join(x['missing'])}" if x["missing"] else "" if x["sure"] else f"check {'; '.join(x['why'])}"
+            print(f"  {x['productID']:<6} {x['name']}: {', '.join(x['partNames'].values())}" + (f"   <- {say}" if say else ""))
+        take = [x for x in found if not x["missing"] and (x["sure"] or a.all)]
+        print(f"{len(found)} combos found, {sum(x['sure'] for x in found)} certain, "
+              f"{sum(bool(x['missing']) for x in found)} without all their parts")
+        if take and not a.dry_run:
+            res = eng.add_combos(take)
+            eng.save()
+            print(f"{res['added']} added to StockCombos, {res['contents']} parts to ProductContents, {a.workbook} saved "
+                  "(.bak kept)")
         return
     if a.cmd in ("deleted", "ids"):  # read-only
         eng = Engine(source="cli")

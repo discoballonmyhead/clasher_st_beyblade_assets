@@ -1,4 +1,5 @@
 import '../../../../core/error/failure.dart';
+import '../entities/combo_proposal.dart';
 import '../entities/fill_proposal.dart';
 import '../entities/open_point.dart';
 import '../repositories/missing_data_repository.dart';
@@ -20,6 +21,20 @@ class MoveGear {
   const MoveGear(this._repo);
   final MissingDataRepository _repo;
   Future<Result<GearMove>> call() => _repo.moveGear();
+}
+
+/// Stock combos put together from the releases the parts name.
+class GetComboProposals {
+  const GetComboProposals(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<List<ComboProposal>>> call() => _repo.comboProposals();
+}
+
+class AddCombos {
+  const AddCombos(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<int>> call(List<ComboProposal> items, {bool contents = true}) =>
+      _repo.addCombos(items, contents: contents);
 }
 
 class ApplyFillProposals {

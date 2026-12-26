@@ -46,3 +46,10 @@ class GetArenaInfo {
   final MissingDataRepository _repo;
   Future<Result<ArenaInfo>> call() => _repo.arenaInfo();
 }
+
+/// Rows of any tab, also of the workbook next to this one, to pick an id from.
+class LookupRows {
+  const LookupRows(this._repo);
+  final MissingDataRepository _repo;
+  Future<Result<RowsPage>> call(String sheet, {String query = ''}) => _repo.lookup(sheet, query: query);
+}

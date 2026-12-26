@@ -23,7 +23,10 @@ enum FieldKind {
   date,
 
   /// A web address.
-  link;
+  link,
+
+  /// Ids of rows on another tab ([FieldInfo.sheet]), maybe in the other workbook.
+  ref;
 
   static FieldKind of(Object? name) => values.firstWhere((k) => k.name == '$name', orElse: () => text);
 }
@@ -31,6 +34,7 @@ enum FieldKind {
 /// Sections of the row editor, in the order they are shown.
 enum FieldGroup {
   arena('Bey Arena'),
+  refs('Linked to'),
   details('Details'),
   stats('Stats'),
   flags('Yes / no'),
@@ -57,6 +61,8 @@ class FieldInfo extends Equatable {
     this.choices = const [],
     this.choiceLabels = const {},
     this.only,
+    this.sheet,
+    this.several = false,
     this.required = false,
     this.essential = false,
   });
@@ -82,6 +88,10 @@ class FieldInfo extends Equatable {
   /// 'original' or 'variant': the only rows this column is for; null = every row.
   final String? only;
 
+  /// For [FieldKind.ref]: the tab the ids are on, and whether the cell takes several (comma-separated).
+  final String? sheet;
+  final bool several;
+
   String choiceLabel(String choice) => choiceLabels[choice] ?? choice;
 
   /// Whether a row uses this column: some are only for originals, some only for variants.
@@ -95,7 +105,7 @@ class FieldInfo extends Equatable {
 
   @override
   List<Object?> get props =>
-      [name, label, kind, group, hint, unit, min, max, step, choices, choiceLabels, only, required, essential];
+      [name, label, kind, group, hint, unit, min, max, step, choices, choiceLabels, only, sheet, several, required, essential];
 }
 
 /// A number an ability can be given (seconds, pull ...).
